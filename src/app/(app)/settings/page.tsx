@@ -9,6 +9,8 @@ import { api } from "@/lib/client";
 import type { HouseholdSettings } from "@/lib/settings";
 import { CalendarsSection } from "@/components/settings/CalendarsSection";
 import { ImportSection } from "@/components/settings/ImportSection";
+import { SpotifySection } from "@/components/settings/SpotifySection";
+import { Suspense } from "react";
 
 /**
  * Settings sections. Later features add their own section component to SECTIONS.
@@ -17,6 +19,7 @@ const SECTIONS: Array<{ id: string; title: string; Component: () => React.ReactN
   { id: "profiles", title: "Profiles", Component: ProfilesSection },
   { id: "calendars", title: "Calendars", Component: CalendarsSection },
   { id: "import", title: "Import from Google", Component: ImportSection },
+  { id: "spotify", title: "Spotify", Component: () => <Suspense><SpotifySection /></Suspense> },
   { id: "display", title: "Display", Component: DisplaySection },
   { id: "account", title: "Household login", Component: AccountSection },
 ];
