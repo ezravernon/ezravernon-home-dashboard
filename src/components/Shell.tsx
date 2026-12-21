@@ -15,6 +15,7 @@ import { formatTime, longDate, toWall, todayWall } from "@/lib/time";
 export const NAV: Array<{ href: string; label: string; icon: IconName }> = [
   { href: "/", label: "Home", icon: "home" },
   { href: "/calendar", label: "Calendar", icon: "calendar" },
+  { href: "/todos", label: "To-dos", icon: "todo" },
   { href: "/settings", label: "Settings", icon: "settings" },
 ];
 
