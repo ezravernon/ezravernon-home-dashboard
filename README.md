@@ -24,4 +24,5 @@ No database setup is needed locally: without `DATABASE_URL` the app uses an embe
 - [Architecture](docs/architecture.md) – how the pieces fit together
 - [Adding a widget](docs/adding-a-widget.md)
 - [Calendar](docs/calendar.md) – data model, repeating events, Google import
+- Weather: `src/lib/weather.ts` (Environment Canada site `bc-85`, cached 10 min, last good forecast kept in the database)
 - [Setup: Vercel, domain and iPad](docs/setup.md)
