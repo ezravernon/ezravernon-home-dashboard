@@ -1,4 +1,4 @@
-# Setup: Vercel, Spotify, domain and iPad
+# Setup: Vercel, Spotify, COROS, domain and iPad
 
 ## 1. Vercel (done)
 - Project `ezravernon-home-dashboard` (Hobby account `ezra20`), deploys every push to `main`.
@@ -20,11 +20,19 @@
 
 The widget shows what's playing on the account and controls the active device (speaker, phone, computer). It doesn't play audio on the iPad. Spotify apps in development mode only work for the app owner's account, which is exactly this use.
 
+## 2b. COROS (fitness)
+No keys or developer application needed. The dashboard talks to COROS's official MCP server (`https://mcpus.coros.com/mcp`), which lets any app register itself and sign in with OAuth.
+1. Make sure your profile is the **Owner** (Settings → Profiles → edit → Owner). Only the owner can add the Fitness widget.
+2. **Settings → Fitness (COROS) → Connect COROS**, sign in with your COROS account and approve.
+3. On Home, tap the grid button → add **Fitness**.
+
+Data refreshes about every 20 minutes (Settings → Refresh now forces it). Connect on the address you'll use day to day; each address (vercel.app vs dashboard.ezravernon.ca) registers its own COROS client, but the sign-in is shared. If COROS ever moves its server, set `COROS_MCP_URL` in Vercel.
+
 ## 3. Domain: dashboard.ezravernon.ca
-1. Vercel → project → **Settings → Domains → Add** `dashboard.ezravernon.ca`.
-2. Vercel shows a **CNAME** record. In **Wix → Domains → ezravernon.ca → Manage DNS records → CNAME → Add record**:
+1. Vercel → project → **Settings → Domains**: `dashboard.ezravernon.ca` is added (Production), done 2026-12-21.
+2. In **Wix → Domains → ezravernon.ca → Manage DNS records → CNAME → Add record**:
    - Host name: `dashboard`
-   - Value: the target Vercel shows (for example `cname.vercel-dns.com` or a project-specific `…vercel-dns-0xx.com`)
+   - Value: `8e6a2714ae7df7eb.vercel-dns-017.com` (as shown in Vercel's Domains page; check there if it ever changes)
 3. Save. It usually works within an hour; Vercel adds HTTPS automatically. The main site at ezravernon.ca is not affected.
 
 ## 4. iPad (6th gen, iPadOS 17)
