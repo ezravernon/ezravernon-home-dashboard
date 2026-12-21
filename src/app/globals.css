@@ -412,3 +412,6 @@ label.check { flex-direction: row; align-items: center; gap: 10px; color: var(--
 @container (max-width: 420px) { .fit-lists { grid-template-columns: 1fr; gap: 8px; } }
 @container (max-height: 200px) { .fit-sub, .fit-sleepbar { display: none; } .fit-stat { padding: 6px 10px; } .fit-value { font-size: 18px; } }
 @container (max-height: 200px) and (min-width: 560px) { .fit-stats { grid-template-columns: repeat(6, minmax(0, 1fr)); } }
+.visually-hidden { position: absolute; width: 1px; height: 1px; opacity: 0; overflow: hidden; pointer-events: none; }
+.drop-zone { display: flex; align-items: center; gap: 12px; padding: 14px; border: 2px dashed var(--line, var(--card-2)); border-radius: 14px; }
+.drop-zone.on { border-color: var(--accent); background: var(--accent-soft); }
