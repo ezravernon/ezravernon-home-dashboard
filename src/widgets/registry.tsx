@@ -9,9 +9,13 @@ import type { WidgetProps } from "./types";
 import ClockWidget from "./clock/ClockWidget";
 import CalendarWidget from "./calendar/CalendarWidget";
 import AgendaWidget from "./calendar/AgendaWidget";
+import WeatherWidget from "./weather/WeatherWidget";
+import TodosWidget from "./todos/TodosWidget";
 
 export const WIDGET_COMPONENTS: Record<string, ComponentType<WidgetProps>> = {
   clock: ClockWidget,
   calendar: CalendarWidget,
   agenda: AgendaWidget,
+  weather: WeatherWidget,
+  todos: TodosWidget,
 };

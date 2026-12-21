@@ -8,16 +8,8 @@ import { itemsOn } from "./calendar/layout";
 import { useNow } from "@/lib/client";
 import { addDays, formatTime, todayWall, toWall } from "@/lib/time";
 import type { Profile } from "@/lib/db/schema";
-
-/**
- * Extra lines for the morning banner (e.g. weather warnings). A feature adds
- * a hook here that returns its alerts for today.
- */
-export type BannerAlert = { id: string; text: string; tone: "warn" | "info" };
-const alertSources: Array<() => BannerAlert[]> = [];
-export const registerBannerAlerts = (source: () => BannerAlert[]) => {
-  if (!alertSources.includes(source)) alertSources.push(source);
-};
+import { weatherEmoji } from "@/lib/weather";
+import { useWeather } from "@/widgets/weather/useWeather";
 
 const KEY = "hd.banner.dismissed";
 const listeners = new Set<() => void>();
@@ -37,7 +29,8 @@ export function MorningBanner() {
 function BannerBody({ profile, today }: { profile: Profile; today: string }) {
   const { visible } = useCalendars(profile);
   const { instances, loaded } = useInstances(today, addDays(today, 1), visible.map((c) => c.id));
-  const alerts = alertSources.flatMap((s) => s());
+  const { data: weather } = useWeather();
+  const forecast = weather?.days.find((d) => d.date === today);
   const use24h = !!profile.settings?.clock24h;
   const todays = itemsOn(today, instances);
   const special = todays.filter((i) => i.allDay);
@@ -63,8 +56,15 @@ function BannerBody({ profile, today }: { profile: Profile; today: string }) {
           ))}
           {timed.length > 4 && <span className="small muted">+{timed.length - 4} more</span>}
         </div>
-        {alerts.map((a) => (
-          <div key={a.id} className={`banner-alert ${a.tone}`}>{a.text}</div>
+        {forecast && (
+          <div className="small banner-weather">
+            {weatherEmoji(forecast.icon)} {forecast.summary}
+            {forecast.high !== null && ` · high ${Math.round(forecast.high)}°`}
+            {forecast.low !== null && `, low ${Math.round(forecast.low)}°`}
+          </div>
+        )}
+        {weather?.alerts.map((a) => (
+          <div key={a.title} className={`banner-alert ${a.type === "warning" ? "warn" : "info"}`}>⚠︎ {a.title}</div>
         ))}
       </div>
       <button
