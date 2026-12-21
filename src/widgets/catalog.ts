@@ -23,6 +23,7 @@ export const WIDGETS: WidgetMeta[] = [
   { type: "calendar", name: "Calendar", description: "Day, week and month views", defaultSize: { w: 7, h: 6 }, minSize: { w: 4, h: 3 } },
   { type: "agenda", name: "Up next", description: "Today's and tomorrow's events as a list", defaultSize: { w: 4, h: 3 }, minSize: { w: 3, h: 2 } },
   { type: "weather", name: "Weather", description: "Victoria forecast from Environment Canada", defaultSize: { w: 5, h: 2 }, minSize: { w: 3, h: 2 } },
+  { type: "spotify", name: "Spotify", description: "Now playing, with play, pause and skip", defaultSize: { w: 5, h: 2 }, minSize: { w: 3, h: 2 } },
   { type: "todos", name: "To-dos", description: "Your list and the household list", defaultSize: { w: 5, h: 2 }, minSize: { w: 3, h: 2 } },
   { type: "clock", name: "Clock", description: "Large clock and date", defaultSize: { w: 4, h: 2 }, minSize: { w: 2, h: 1 } },
 ];

@@ -11,6 +11,7 @@ import CalendarWidget from "./calendar/CalendarWidget";
 import AgendaWidget from "./calendar/AgendaWidget";
 import WeatherWidget from "./weather/WeatherWidget";
 import TodosWidget from "./todos/TodosWidget";
+import SpotifyWidget from "./spotify/SpotifyWidget";
 
 export const WIDGET_COMPONENTS: Record<string, ComponentType<WidgetProps>> = {
   clock: ClockWidget,
@@ -18,4 +19,5 @@ export const WIDGET_COMPONENTS: Record<string, ComponentType<WidgetProps>> = {
   agenda: AgendaWidget,
   weather: WeatherWidget,
   todos: TodosWidget,
+  spotify: SpotifyWidget,
 };

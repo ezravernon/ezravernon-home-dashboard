@@ -1,0 +1,40 @@
+# Setup: Vercel, Spotify, domain and iPad
+
+## 1. Vercel (done)
+- Project `ezravernon-home-dashboard` (Hobby account `ezra20`), deploys every push to `main`.
+- **Storage → Neon** database connected (sets `DATABASE_URL`). Migrations run during each build.
+- Environment variable `HOUSEHOLD_PASSWORD` (the iPad login). Changing it signs every device out.
+
+## 2. Spotify
+1. Go to <https://developer.spotify.com/dashboard> and sign in with the household Spotify account.
+2. **Create app**
+   - App name: `Home dashboard` (anything)
+   - Redirect URIs (add both):
+     - `https://dashboard.ezravernon.ca/api/spotify/callback`
+     - `https://ezravernon-home-dashboard.vercel.app/api/spotify/callback`
+   - Which API/SDKs: **Web API**
+   - Save.
+3. In the app's **Settings**, copy the **Client ID** and **Client secret**.
+4. In Vercel → Settings → Environment Variables add `SPOTIFY_CLIENT_ID` and `SPOTIFY_CLIENT_SECRET`, then redeploy (Deployments → ⋯ → Redeploy).
+5. On the dashboard: **Settings → Spotify → Connect Spotify**, and approve.
+
+The widget shows what's playing on the account and controls the active device (speaker, phone, computer). It doesn't play audio on the iPad. Spotify apps in development mode only work for the app owner's account, which is exactly this use.
+
+## 3. Domain: dashboard.ezravernon.ca
+1. Vercel → project → **Settings → Domains → Add** `dashboard.ezravernon.ca`.
+2. Vercel shows a **CNAME** record. In **Wix → Domains → ezravernon.ca → Manage DNS records → CNAME → Add record**:
+   - Host name: `dashboard`
+   - Value: the target Vercel shows (for example `cname.vercel-dns.com` or a project-specific `…vercel-dns-0xx.com`)
+3. Save. It usually works within an hour; Vercel adds HTTPS automatically. The main site at ezravernon.ca is not affected.
+
+## 4. iPad (6th gen, iPadOS 17)
+1. **Settings → Display & Brightness → Auto-Lock → Never.** Keep it plugged in.
+2. **Settings → General → Date & Time → Set Automatically: on.** (The dashboard corrects for BC's 2026 time change on its own even if the iPad's time zone data is old.)
+3. In **Safari**, open `https://dashboard.ezravernon.ca` → Share → **Add to Home Screen**.
+4. Open it from the Home Screen (full screen, no Safari bars) and sign in with the household password. The Home Screen app keeps its own sign-in, separate from Safari, so sign in there.
+5. Add your profiles.
+6. **Guided Access** (keeps it locked to the dashboard): Settings → Accessibility → Guided Access → on, set a passcode, and turn **Display Auto-Lock → Never**. Open the dashboard and triple-click the Home button → Start.
+   To leave Guided Access: triple-click Home and enter the passcode.
+7. Optional: Settings → Display & Brightness → turn off **True Tone** and **Auto-Brightness** if the night dimming looks uneven.
+
+The page refreshes its data on its own (weather every 10 min, calendar every 3 min, Spotify every 15 s) and reloads itself every night at 3:30 to pick up new versions.
