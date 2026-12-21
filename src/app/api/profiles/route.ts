@@ -2,7 +2,8 @@ import { asc } from "drizzle-orm";
 import { bad, body, json } from "@/lib/api";
 import { getDb, schema } from "@/lib/db";
 import { defaultLayout } from "@/widgets/catalog";
-import { ensureHousehold, setOwner } from "./shared";
+import { setOwner } from "./shared";
+import { ensureHouseholdCalendar as ensureHousehold } from "@/lib/calendar-server";
 
 export async function GET() {
   const db = await getDb();

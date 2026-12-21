@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import { isDaytime } from "@/lib/sun";
+import { buildZoneTable } from "@/lib/time";
 import "./globals.css";
 
 export const metadata: Metadata = {
@@ -24,7 +25,18 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
   const theme = isDaytime() ? "light" : "dark";
   return (
     <html lang="en-CA" data-theme={theme}>
-      <body>{children}</body>
+      <body>
+        {/* Current time zone rules for the iPad (see ZoneTable in src/lib/time.ts). */}
+        <script dangerouslySetInnerHTML={{ __html: `window.__HD_TZ=${JSON.stringify(zoneTable())}` }} />
+        {children}
+      </body>
     </html>
   );
+}
+
+let cached: { day: string; table: ReturnType<typeof buildZoneTable> } | undefined;
+function zoneTable() {
+  const day = new Date().toISOString().slice(0, 10);
+  if (cached?.day !== day) cached = { day, table: buildZoneTable() };
+  return cached.table;
 }

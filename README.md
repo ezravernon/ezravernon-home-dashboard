@@ -23,4 +23,5 @@ No database setup is needed locally: without `DATABASE_URL` the app uses an embe
 
 - [Architecture](docs/architecture.md) – how the pieces fit together
 - [Adding a widget](docs/adding-a-widget.md)
+- [Calendar](docs/calendar.md) – data model, repeating events, Google import
 - [Setup: Vercel, domain and iPad](docs/setup.md)

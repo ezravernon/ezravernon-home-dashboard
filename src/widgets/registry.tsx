@@ -7,7 +7,11 @@
 import type { ComponentType } from "react";
 import type { WidgetProps } from "./types";
 import ClockWidget from "./clock/ClockWidget";
+import CalendarWidget from "./calendar/CalendarWidget";
+import AgendaWidget from "./calendar/AgendaWidget";
 
 export const WIDGET_COMPONENTS: Record<string, ComponentType<WidgetProps>> = {
   clock: ClockWidget,
+  calendar: CalendarWidget,
+  agenda: AgendaWidget,
 };
