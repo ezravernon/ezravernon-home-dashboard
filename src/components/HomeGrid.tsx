@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { useApp } from "./AppContext";
 import { Icon } from "./Icons";
+import { MorningBanner } from "./MorningBanner";
 import type { Profile, WidgetPlacement } from "@/lib/db/schema";
 import { GRID_COLS, GRID_ROWS, WIDGETS, findSpot, newPlacementId, overlaps, widgetMeta } from "@/widgets/catalog";
 import { WIDGET_COMPONENTS } from "@/widgets/registry";
@@ -18,6 +19,7 @@ export function HomeGrid() {
 
   return (
     <div className="home">
+      <MorningBanner />
       <div className={`grid ${editing ? "editing" : ""}`} style={{ "--cols": GRID_COLS, "--rows": GRID_ROWS } as React.CSSProperties}>
         {layout.map((p) => {
           const Widget = WIDGET_COMPONENTS[p.type];

@@ -27,12 +27,65 @@ const partsFormatter = new Intl.DateTimeFormat("en-CA", {
   hourCycle: "h23",
 });
 
-/** Wall-clock time in the household time zone for a real instant. */
-export function toWall(instant: Date = new Date(), withSeconds = false): string {
+/** UTC offset in minutes from this runtime's own time zone database. */
+function intlOffset(instant: Date): number {
   const p: Record<string, string> = {};
   for (const part of partsFormatter.formatToParts(instant)) p[part.type] = part.value;
-  const base = `${p.year}-${p.month}-${p.day}T${p.hour}:${p.minute}`;
-  return withSeconds ? `${base}:${p.second}` : base;
+  const asUtc = Date.UTC(+p.year, +p.month - 1, +p.day, +p.hour === 24 ? 0 : +p.hour, +p.minute, +p.second);
+  return Math.round((asUtc - Math.floor(instant.getTime() / 1000) * 1000) / 60000);
+}
+
+/**
+ * Offset changes for the household time zone, computed on the server (whose
+ * time zone database is current) and handed to the browser. BC moved to
+ * permanent UTC-7 in 2026; an iPad on an older iPadOS may not know that, so
+ * the browser uses this table instead of its own rules near the present.
+ */
+export type ZoneTable = { start: number; end: number; changes: Array<[number, number]> };
+let zoneTable: ZoneTable | null =
+  typeof window !== "undefined" ? ((window as unknown as { __HD_TZ?: ZoneTable }).__HD_TZ ?? null) : null;
+
+export function setZoneTable(table: ZoneTable | null) {
+  zoneTable = table;
+}
+
+export function offsetAt(instant: Date): number {
+  const t = instant.getTime();
+  if (zoneTable && t >= zoneTable.start && t < zoneTable.end) {
+    let off = zoneTable.changes[0][1];
+    for (const [from, offset] of zoneTable.changes) if (from <= t) off = offset;
+    return off;
+  }
+  return intlOffset(instant);
+}
+
+/** Build the table for roughly a year back and two years ahead (server side). */
+export function buildZoneTable(now = new Date()): ZoneTable {
+  const day = 86400000;
+  const start = now.getTime() - 400 * day;
+  const end = now.getTime() + 800 * day;
+  const changes: Array<[number, number]> = [[start, intlOffset(new Date(start))]];
+  for (let t = start + day; t < end; t += day) {
+    const off = intlOffset(new Date(t));
+    if (off !== changes[changes.length - 1][1]) {
+      // Narrow the change down to the minute.
+      let lo = t - day, hi = t;
+      while (hi - lo > 60000) {
+        const mid = lo + Math.floor((hi - lo) / 2);
+        if (intlOffset(new Date(mid)) === off) hi = mid;
+        else lo = mid;
+      }
+      changes.push([hi, off]);
+    }
+  }
+  return { start, end, changes };
+}
+
+/** Wall-clock time in the household time zone for a real instant. */
+export function toWall(instant: Date = new Date(), withSeconds = false): string {
+  const shifted = new Date(instant.getTime() + offsetAt(instant) * 60000);
+  const base = fakeToWall(shifted);
+  return withSeconds ? `${base}:${pad(shifted.getUTCSeconds())}` : base;
 }
 
 export const todayWall = (instant: Date = new Date()) => toWall(instant).slice(0, 10);

@@ -7,12 +7,16 @@ import { Icon } from "@/components/Icons";
 import { ProfileForm } from "@/components/ProfilePicker";
 import { api } from "@/lib/client";
 import type { HouseholdSettings } from "@/lib/settings";
+import { CalendarsSection } from "@/components/settings/CalendarsSection";
+import { ImportSection } from "@/components/settings/ImportSection";
 
 /**
  * Settings sections. Later features add their own section component to SECTIONS.
  */
 const SECTIONS: Array<{ id: string; title: string; Component: () => React.ReactNode }> = [
   { id: "profiles", title: "Profiles", Component: ProfilesSection },
+  { id: "calendars", title: "Calendars", Component: CalendarsSection },
+  { id: "import", title: "Import from Google", Component: ImportSection },
   { id: "display", title: "Display", Component: DisplaySection },
   { id: "account", title: "Household login", Component: AccountSection },
 ];

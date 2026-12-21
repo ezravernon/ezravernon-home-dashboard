@@ -1,0 +1,34 @@
+"use client";
+
+import { useCallback, useMemo, useSyncExternalStore } from "react";
+import { useApi } from "@/lib/client";
+import type { CalendarInfo, Instance } from "@/lib/calendar-types";
+import type { Profile } from "@/lib/db/schema";
+
+const EVERYONE_KEY = "hd.calendar.everyone";
+const listeners = new Set<() => void>();
+const subscribe = (l: () => void) => (listeners.add(l), () => listeners.delete(l));
+
+/** Calendars the profile sees: shared ones, its own, and (optionally) everyone's. */
+export function useCalendars(profile: Profile | null) {
+  const { data: calendars = [], reload } = useApi<CalendarInfo[]>("/api/calendars", 15 * 60_000);
+  const everyone = useSyncExternalStore(subscribe, () => localStorage.getItem(EVERYONE_KEY) === "1", () => false);
+  const setEveryone = useCallback((on: boolean) => {
+    localStorage.setItem(EVERYONE_KEY, on ? "1" : "0");
+    listeners.forEach((l) => l());
+  }, []);
+  const visible = useMemo(
+    () => calendars.filter((c) => everyone || c.profileId === null || c.profileId === profile?.id),
+    [calendars, everyone, profile?.id],
+  );
+  const colors = useMemo(() => Object.fromEntries(calendars.map((c) => [c.id, c.color])), [calendars]);
+  return { calendars, visible, colors, everyone, setEveryone, reload };
+}
+
+/** Occurrences in [from, to) for the given calendars, refreshed every few minutes. */
+export function useInstances(from: string, to: string, calendarIds: string[]) {
+  const ids = calendarIds.join(",");
+  const url = calendarIds.length ? `/api/events?from=${from}&to=${to}&calendars=${ids}` : null;
+  const { data, reload } = useApi<Instance[]>(url, 3 * 60_000);
+  return { instances: data ?? [], reload, loaded: data !== undefined };
+}

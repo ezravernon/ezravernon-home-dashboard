@@ -1,0 +1,140 @@
+"use client";
+
+import { useMemo, useState } from "react";
+import { Icon } from "../Icons";
+import type { Profile } from "@/lib/db/schema";
+import type { Instance } from "@/lib/calendar-types";
+import { useNow } from "@/lib/client";
+import { addDays, addMonths, longDate, monthName, startOfWeek, todayWall, toWall } from "@/lib/time";
+import { useCalendars, useInstances } from "./useCalendar";
+import { TimeGrid } from "./TimeGrid";
+import { MonthGrid, monthRange } from "./MonthGrid";
+import { EventEditor } from "./EventEditor";
+
+export type CalendarMode = "day" | "week" | "month";
+
+/**
+ * Day / Week / Month calendar with add, edit and delete. Used both as the
+ * Home widget (compact) and as the full Calendar page.
+ */
+export function CalendarView({ profile, compact = false, initialMode = "day" }: { profile: Profile; compact?: boolean; initialMode?: CalendarMode }) {
+  const [mode, setMode] = useState<CalendarMode>(initialMode);
+  const now = useNow("minute");
+  const today = todayWall(now);
+  const [anchorState, setAnchor] = useState<string | null>(null);
+  // Follow "today" across midnight unless the user has navigated elsewhere.
+  const anchor = anchorState ?? today;
+  const [editing, setEditing] = useState<null | { instance?: Instance; start?: string; allDay?: boolean }>(null);
+  const { calendars, visible, colors, everyone, setEveryone } = useCalendars(profile);
+  const use24h = !!profile.settings?.clock24h;
+
+  const range = useMemo(() => {
+    if (mode === "day") return { from: anchor, to: addDays(anchor, 1), days: [anchor] };
+    if (mode === "week") {
+      const from = startOfWeek(anchor);
+      return { from, to: addDays(from, 7), days: Array.from({ length: 7 }, (_, i) => addDays(from, i)) };
+    }
+    return { ...monthRange(anchor), days: [] as string[] };
+  }, [mode, anchor]);
+
+  const { instances, reload } = useInstances(range.from, range.to, visible.map((c) => c.id));
+
+  const step = (dir: number) =>
+    setAnchor(mode === "day" ? addDays(anchor, dir) : mode === "week" ? addDays(anchor, 7 * dir) : addMonths(anchor, dir));
+
+  const title =
+    mode === "day"
+      ? anchor === today
+        ? "Today"
+        : anchor === addDays(today, 1)
+          ? "Tomorrow"
+          : longDate(anchor)
+      : mode === "week"
+        ? `${monthName(range.from, true)} ${Number(range.from.slice(8))} – ${monthName(addDays(range.to, -1), true)} ${Number(addDays(range.to, -1).slice(8))}`
+        : `${monthName(anchor)} ${anchor.slice(0, 4)}`;
+
+  const personal = calendars.find((c) => c.kind === "personal" && c.profileId === profile.id);
+  const nextHour = () => {
+    const base = anchor === today ? toWall(now) : `${anchor}T09:00`;
+    const hour = Math.min(23, Number(base.slice(11, 13)) + (anchor === today ? 1 : 0));
+    return `${anchor}T${String(hour).padStart(2, "0")}:00`;
+  };
+
+  return (
+    <div className={`calendar ${compact ? "compact" : ""}`}>
+      <div className="cal-toolbar">
+        <div className="cal-title">
+          <h2>{title}</h2>
+          {mode === "day" && anchor === today && <span className="muted small">{longDate(today)}</span>}
+        </div>
+        <div className="row">
+          <button className="icon-btn" onClick={() => step(-1)} aria-label="Previous"><Icon name="left" /></button>
+          {anchor !== today && <button className="chip" onClick={() => setAnchor(null)}>Today</button>}
+          <button className="icon-btn" onClick={() => step(1)} aria-label="Next"><Icon name="right" /></button>
+          <div className="segmented">
+            {(["day", "week", "month"] as const).map((m) => (
+              <button key={m} className={mode === m ? "on" : ""} onClick={() => setMode(m)}>
+                {m[0].toUpperCase() + m.slice(1)}
+              </button>
+            ))}
+          </div>
+          {!compact && (
+            <button className={`chip ${everyone ? "on" : ""}`} onClick={() => setEveryone(!everyone)}>
+              Everyone&apos;s
+            </button>
+          )}
+          <button className="icon-btn on" onClick={() => setEditing({ start: nextHour() })} aria-label="New event">
+            <Icon name="plus" />
+          </button>
+        </div>
+      </div>
+
+      {mode === "month" ? (
+        <MonthGrid
+          anchor={anchor}
+          items={instances}
+          colors={colors}
+          use24h={use24h}
+          maxPerDay={compact ? 2 : 3}
+          onPickDay={(d) => {
+            setAnchor(d);
+            setMode("day");
+          }}
+          onPick={(instance) => setEditing({ instance })}
+        />
+      ) : (
+        <TimeGrid
+          days={range.days}
+          items={instances}
+          colors={colors}
+          use24h={use24h}
+          hourHeight={compact ? 44 : 52}
+          showHeader={mode === "week"}
+          onPick={(instance) => setEditing({ instance })}
+          onCreate={(start, allDay) => setEditing({ start, allDay })}
+        />
+      )}
+
+      {!compact && (
+        <div className="cal-legend">
+          {visible.map((c) => (
+            <span key={c.id} className="small muted"><i style={{ background: c.color }} /> {c.name}</span>
+          ))}
+        </div>
+      )}
+
+      {editing && (
+        <EventEditor
+          instance={editing.instance}
+          start={editing.start}
+          allDay={editing.allDay}
+          calendars={visible}
+          defaultCalendarId={personal?.id}
+          use24h={use24h}
+          onClose={() => setEditing(null)}
+          onSaved={reload}
+        />
+      )}
+    </div>
+  );
+}

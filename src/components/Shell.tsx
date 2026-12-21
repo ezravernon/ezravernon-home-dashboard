@@ -14,6 +14,7 @@ import { formatTime, longDate, toWall, todayWall } from "@/lib/time";
 /** Sidebar pages. Add a page here to put it in the navigation rail. */
 export const NAV: Array<{ href: string; label: string; icon: IconName }> = [
   { href: "/", label: "Home", icon: "home" },
+  { href: "/calendar", label: "Calendar", icon: "calendar" },
   { href: "/settings", label: "Settings", icon: "settings" },
 ];
 
