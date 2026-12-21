@@ -20,6 +20,10 @@ src/
     time.ts           wall-clock time helpers (America/Vancouver)
     sun.ts            sunrise / sunset for light/dark mode
     client.ts         fetch helpers: api(), useApi() polling hook, useNow()
+    weather.ts        Environment Canada forecast -> normalized days
+    spotify.ts        Spotify OAuth tokens + Web API helper
+    coros.ts          COROS: OAuth (dynamic registration + PKCE) and a tiny MCP client
+    coros-parse.ts    turns the COROS tools' text answers into numbers
   widgets/
     catalog.ts        widget metadata (name, sizes) – server-safe
     registry.tsx      widget type -> React component
@@ -33,6 +37,7 @@ drizzle/              SQL migrations (generated)
 - **Layouts** are stored on each profile as a list of `{type, x, y, w, h}` on a 12 × 6 grid (`profiles.layout`).
 - **Times** are stored as wall-clock strings in Victoria time (see `src/lib/time.ts`). This keeps recurring events stable across daylight-saving changes.
 - **Household settings** (theme mode, dimming, banner time) live in the `kv` table under `settings`. The `kv` table also holds integration tokens.
+- **COROS** has no public REST API, but its official MCP server is open to any OAuth client. `src/lib/coros.ts` registers the dashboard, signs in once, then calls tools like `querySleepOverview` over JSON-RPC and parses their plain-text answers (`coros-parse.ts`, tests in `tests/coros.test.ts`). If a label changes, that one stat shows “–” instead of breaking.
 - **Always-on display:** data hooks keep the last good data if a request fails, refresh when the app returns to the foreground, and the page reloads itself nightly at 03:30.
 
 ## Database changes

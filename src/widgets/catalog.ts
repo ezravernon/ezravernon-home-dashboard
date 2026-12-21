@@ -25,6 +25,7 @@ export const WIDGETS: WidgetMeta[] = [
   { type: "weather", name: "Weather", description: "Victoria forecast from Environment Canada", defaultSize: { w: 5, h: 2 }, minSize: { w: 3, h: 2 } },
   { type: "spotify", name: "Spotify", description: "Now playing, with play, pause and skip", defaultSize: { w: 5, h: 2 }, minSize: { w: 3, h: 2 } },
   { type: "todos", name: "To-dos", description: "Your list and the household list", defaultSize: { w: 5, h: 2 }, minSize: { w: 3, h: 2 } },
+  { type: "fitness", name: "Fitness", description: "COROS sleep, HRV, recovery, load and workouts", defaultSize: { w: 5, h: 4 }, minSize: { w: 3, h: 2 }, ownerOnly: true },
   { type: "clock", name: "Clock", description: "Large clock and date", defaultSize: { w: 4, h: 2 }, minSize: { w: 2, h: 1 } },
 ];
 

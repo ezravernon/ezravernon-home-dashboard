@@ -7,7 +7,7 @@ Built with Next.js, hosted on Vercel, data in Postgres (Neon).
 - **Weather** – Environment Canada, Victoria BC, 7-day
 - **Spotify** – now playing, play / pause / skip
 - **To-dos** – household list + one per profile
-- **Fitness** – owner's profile only
+- **Fitness** – COROS sleep, HRV, resting HR, recovery, training load, steps, recent and planned workouts (owner's profile only)
 - Profiles with their own widget layout, light/dark by sunrise/sunset, night dimming, 6 AM morning banner
 
 ## Run locally

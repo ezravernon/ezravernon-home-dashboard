@@ -386,3 +386,29 @@ label.check { flex-direction: row; align-items: center; gap: 10px; color: var(--
 .spotify-play { width: 48px; }
 @container (max-width: 300px) { .spotify-art { display: none; } }
 .spotify-head { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* ---------- Fitness (COROS) ---------- */
+.fitness { padding: 14px 16px; gap: 10px; }
+.fit-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.fit-title { display: inline-flex; align-items: center; gap: 6px; font-weight: 700; }
+.fit-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.fit-stat { background: var(--card-2); border-radius: 12px; padding: 8px 10px; display: flex; flex-direction: column; min-width: 0; }
+.fit-label { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.fit-value { font-size: 20px; font-weight: 700; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+.fit-sub { font-size: 11px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.fit-stat.good .fit-value { color: var(--good); }
+.fit-stat.warn .fit-value { color: var(--warn); }
+.fit-sleepbar { display: flex; height: 6px; border-radius: 3px; overflow: hidden; gap: 2px; }
+.fit-sleepbar i { display: block; }
+.fit-sleepbar .deep { background: var(--accent); }
+.fit-sleepbar .light { background: color-mix(in srgb, var(--accent) 50%, transparent); }
+.fit-sleepbar .rem { background: color-mix(in srgb, var(--accent) 25%, var(--good)); }
+.fit-sleepbar .awake { background: var(--warn); }
+.fit-lists { display: none; grid-template-columns: 1fr 1fr; gap: 14px; min-height: 0; overflow: hidden; }
+.fit-list h3 { font-size: 12px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; margin: 0 0 4px; }
+.fit-row { display: flex; gap: 8px; align-items: baseline; padding: 3px 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.fit-when { width: 30px; flex: none; }
+@container (min-height: 330px) { .fit-lists { display: grid; } }
+@container (max-width: 420px) { .fit-lists { grid-template-columns: 1fr; gap: 8px; } }
+@container (max-height: 200px) { .fit-sub, .fit-sleepbar { display: none; } .fit-stat { padding: 6px 10px; } .fit-value { font-size: 18px; } }
+@container (max-height: 200px) and (min-width: 560px) { .fit-stats { grid-template-columns: repeat(6, minmax(0, 1fr)); } }
