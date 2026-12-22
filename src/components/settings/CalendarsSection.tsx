@@ -95,7 +95,7 @@ function CalendarRow({
           <strong>{c.name}</strong>
           <span className="small muted"> · {owner}</span>
         </div>
-        {!c.readOnly && (
+        {c.kind !== "holidays" && (
           <button className={`icon-btn ${editing ? "on" : ""}`} onClick={() => setEditing(!editing)} aria-label={`Edit ${c.name}`}>
             <Icon name="edit" />
           </button>
@@ -110,7 +110,7 @@ function CalendarRow({
               <OwnerSelect value={c.profileId ?? ""} profiles={profiles} onChange={(id) => onPatch({ profileId: id || null })} />
               {confirm ? (
                 <>
-                  <button className="btn danger" onClick={onDelete}>Delete with its events</button>
+                  <button className="btn danger" onClick={onDelete}>{c.google ? "Remove here (stays in Google)" : "Delete with its events"}</button>
                   <button className="btn" onClick={() => setConfirm(false)}>Keep</button>
                 </>
               ) : (

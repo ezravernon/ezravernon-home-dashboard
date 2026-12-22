@@ -552,7 +552,9 @@ label.check { flex-direction: row; align-items: center; gap: 10px; color: var(--
 .icon-btn.filtered { border-color: var(--accent); background: var(--accent-soft); }
 .focus-now { color: var(--accent); font-weight: 600; }
 [data-theme="light"] .focus-now { color: #5b8a1f; }
-.ev.focus { background-image: repeating-linear-gradient(135deg, color-mix(in srgb, var(--ev) 26%, transparent) 0 6px, transparent 6px 12px) !important; }
+.declined { opacity: 0.55; }
+.declined .ev-title, .declined .agenda-title, .ev-chip.declined, .ev-allday.declined { text-decoration: line-through; }
+.block { background-image: repeating-linear-gradient(135deg, color-mix(in srgb, var(--ev) 26%, transparent) 0 6px, transparent 6px 12px) !important; }
 .off-hours { position: absolute; left: 0; right: 0; background: color-mix(in srgb, var(--muted) 13%, transparent); pointer-events: none; }
 .ev-notes { flex: 1; min-height: 0; margin-top: 2px; font-size: 12px; color: var(--muted); white-space: pre-wrap; overflow: hidden; overflow-wrap: anywhere; }
 .notes-text { white-space: pre-wrap; overflow-wrap: anywhere; }

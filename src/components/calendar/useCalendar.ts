@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useMemo, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useMemo, useSyncExternalStore } from "react";
 import { useApi } from "@/lib/client";
 import type { CalendarInfo, Instance } from "@/lib/calendar-types";
 import type { Profile } from "@/lib/db/schema";
@@ -15,6 +15,7 @@ const subscribe = (l: () => void) => (listeners.add(l), () => listeners.delete(l
  */
 export function useCalendars(profile: Profile | null) {
   const { data: calendars = [], reload } = useApi<CalendarInfo[]>("/api/calendars", 15 * 60_000);
+  useReloadOnSync(reload);
   const everyone = useSyncExternalStore(subscribe, () => localStorage.getItem(EVERYONE_KEY) === "1", () => false);
   const setEveryone = useCallback((on: boolean) => {
     localStorage.setItem(EVERYONE_KEY, on ? "1" : "0");
@@ -30,6 +31,16 @@ export function useCalendars(profile: Profile | null) {
   return { calendars, available, visible, colors, everyone, setEveryone, reload };
 }
 
+/** Sent when a Google sync brought in changes. */
+export const CALENDAR_CHANGED = "hd:calendar-changed";
+
+function useReloadOnSync(reload: () => void) {
+  useEffect(() => {
+    window.addEventListener(CALENDAR_CHANGED, reload);
+    return () => window.removeEventListener(CALENDAR_CHANGED, reload);
+  }, [reload]);
+}
+
 /** Only the occurrences on these calendars. Filtering here makes the quick toggles instant. */
 export const onCalendars = (instances: Instance[], calendars: CalendarInfo[]) => {
   const ids = new Set(calendars.map((c) => c.id));
@@ -41,5 +52,6 @@ export function useInstances(from: string, to: string, calendarIds: string[]) {
   const ids = calendarIds.join(",");
   const url = calendarIds.length ? `/api/events?from=${from}&to=${to}&calendars=${ids}` : null;
   const { data, reload } = useApi<Instance[]>(url, 3 * 60_000);
+  useReloadOnSync(reload);
   return { instances: data ?? [], reload, loaded: data !== undefined };
 }

@@ -68,7 +68,7 @@ export function TimeGrid({
           {allDay.map((list, i) => (
             <div key={days[i]} className="tg-allday-col">
               {list.map((inst) => (
-                <button key={inst.key} className="ev ev-allday" style={evStyle(colors[inst.calendarId])} onClick={() => onPick(inst)}>
+                <button key={inst.key} className={`ev ev-allday ${evClass(inst)}`} style={evStyle(colors[inst.calendarId])} onClick={() => onPick(inst)}>
                   {inst.title}
                 </button>
               ))}
@@ -103,7 +103,7 @@ export function TimeGrid({
               {layoutDay(d, items).map((p) => (
                 <button
                   key={p.inst.key}
-                  className={`ev ev-timed ${p.height * pxPerMin < 34 ? "short" : ""} ${p.inst.type === "focus" ? "focus" : ""}`}
+                  className={`ev ev-timed ${p.height * pxPerMin < 34 ? "short" : ""} ${evClass(p.inst)}`}
                   style={{
                     ...evStyle(colors[p.inst.calendarId]),
                     top: p.top * pxPerMin,
@@ -129,6 +129,9 @@ export function TimeGrid({
     </div>
   );
 }
+
+/** Focus and out-of-office are striped; declined invitations are crossed out. */
+export const evClass = (i: Instance) => `${i.type === "event" ? "" : "block"} ${i.response === "declined" ? "declined" : ""}`;
 
 export const evStyle = (color = "#888") =>
   ({ "--ev": color, background: `color-mix(in srgb, ${color} 22%, var(--card))` }) as React.CSSProperties;

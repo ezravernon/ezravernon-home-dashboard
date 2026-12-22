@@ -30,6 +30,17 @@ No keys or developer application needed. The dashboard talks to COROS's official
 
 Data refreshes about every 20 minutes (Settings → Refresh now forces it). Connect on the address you'll use day to day; each address (vercel.app vs dashboard.ezravernon.ca) registers its own COROS client, but the sign-in is shared. If COROS ever moves its server, set `COROS_MCP_URL` in Vercel.
 
+## 2c. Google Calendar
+Use Google's **Personal** app type. Its sign-in doesn't run out after 7 days (a "Testing" app's does), and it needs no review by Google. Only the Google account that creates it can connect.
+1. On a computer, sign in to the Google account whose calendar you use and open <https://console.cloud.google.com/auth/overview/personal>. Continue with the project it offers.
+2. Application type: **Web application**. Add both **Authorized redirect URIs**:
+   - `https://dashboard.ezravernon.ca/api/google/callback`
+   - `https://ezravernon-home-dashboard.vercel.app/api/google/callback`
+3. Accept the terms, continue, and copy the **Client ID** and **Client secret** (the secret is shown only once).
+4. In the same project, open <https://console.cloud.google.com/apis/library/calendar-json.googleapis.com> and press **Enable**.
+5. In Vercel → Settings → Environment Variables add `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`, then redeploy.
+6. On the dashboard: **Settings → Google Calendar → Connect Google**, allow both permissions, check which calendars pair up, and press **Save and sync**.
+
 ## 3. Domain: dashboard.ezravernon.ca
 1. Vercel → project → **Settings → Domains**: `dashboard.ezravernon.ca` is added (Production), done 2026-12-21.
 2. In **Wix → Domains → ezravernon.ca → Manage DNS records → CNAME → Add record**:
@@ -47,4 +58,4 @@ Data refreshes about every 20 minutes (Settings → Refresh now forces it). Conn
    To leave Guided Access: triple-click Home and enter the passcode.
 7. Optional: Settings → Display & Brightness → turn off **True Tone** and **Auto-Brightness** if the night dimming looks uneven.
 
-The page refreshes its data on its own (weather every 10 min, calendar every 3 min, Spotify every 15 s) and reloads itself every night at 3:30 to pick up new versions.
+The page refreshes its data on its own (weather every 10 min, calendar every 3 min, Google sync every 2 min, Spotify every 15 s) and reloads itself every night at 3:30 to pick up new versions.
