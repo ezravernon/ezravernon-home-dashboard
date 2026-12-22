@@ -34,12 +34,21 @@ export const profiles = pgTable("profiles", {
   name: text("name").notNull(),
   color: text("color").notNull(),
   emoji: text("emoji"),
+  /** Set when the profile has a photo (see profilePhotos); changes with each upload so browsers refetch it. */
+  photoVersion: text("photo_version"),
   /** The owner's profile is the only one that can show the fitness widget. */
   isOwner: boolean("is_owner").notNull().default(false),
   settings: jsonb("settings").$type<ProfileSettings>().notNull().default({}),
   layout: jsonb("layout").$type<WidgetPlacement[]>().notNull().default([]),
   sort: integer("sort").notNull().default(0),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+/** Profile pictures, kept out of the profiles table so the frequent profile polling stays small. */
+export const profilePhotos = pgTable("profile_photos", {
+  profileId: uuid("profile_id").primaryKey().references(() => profiles.id, { onDelete: "cascade" }),
+  /** Base64 JPEG, cropped square by the browser before upload. */
+  data: text("data").notNull(),
 });
 
 export const calendars = pgTable("calendars", {
@@ -51,14 +60,14 @@ export const calendars = pgTable("calendars", {
   /** "household" | "personal" | "other" */
   kind: text("kind").notNull().default("other"),
   /** The Google calendar this one syncs with. */
-  googleId: text("google_id").unique(),
+  googleId: text("google_id"),
   googlePrimary: boolean("google_primary").notNull().default(false),
   /** Subscribed calendars can be shown but not edited. */
   googleReadOnly: boolean("google_read_only").notNull().default(false),
   /** Where the next incremental sync continues; null = read everything. */
   googleSyncToken: text("google_sync_token"),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
-});
+}, (t) => [uniqueIndex("calendars_google_idx").on(t.googleId)]);
 
 export const events = pgTable(
   "events",
@@ -118,6 +127,17 @@ export const todos = pgTable("todos", {
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });
 
+/** Each profile's goals in priority order. The first three open ones are the "top three". */
+export const goals = pgTable("goals", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  profileId: uuid("profile_id").notNull().references(() => profiles.id, { onDelete: "cascade" }),
+  text: text("text").notNull(),
+  done: boolean("done").notNull().default(false),
+  doneAt: timestamp("done_at", { withTimezone: true }),
+  sort: integer("sort").notNull().default(0),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
 /** Small key/value store: household settings, integration tokens, caches. */
 export const kv = pgTable("kv", {
   key: text("key").primaryKey(),
@@ -129,3 +149,4 @@ export type Profile = typeof profiles.$inferSelect;
 export type Calendar = typeof calendars.$inferSelect;
 export type EventRow = typeof events.$inferSelect;
 export type Todo = typeof todos.$inferSelect;
+export type Goal = typeof goals.$inferSelect;

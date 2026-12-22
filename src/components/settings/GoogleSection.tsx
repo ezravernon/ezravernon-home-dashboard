@@ -8,6 +8,7 @@ import type { GoogleCalendarInfo, GoogleLink } from "@/lib/google/types";
 import type { SyncStatus } from "@/lib/google/sync";
 import { formatTime, longDate, toWall } from "@/lib/time";
 import { useApp } from "../AppContext";
+import { Select } from "../Select";
 import { CALENDAR_CHANGED, useCalendars } from "../calendar/useCalendar";
 
 type Status = SyncStatus & { configured: boolean; connection: "connected" | "expired" | "none" };
@@ -116,16 +117,19 @@ function LinkEditor({ onSynced }: { onSynced: () => void }) {
             <strong>{g.name}</strong>
             <span className="small muted">{g.primary ? " · Main calendar" : ""}{g.readOnly ? " · View only" : ""}</span>
           </div>
-          <select value={target(g)} disabled={busy} style={{ width: 260 }} aria-label={`Sync ${g.name} with`} onChange={(e) => setChoices((c) => ({ ...c, [g.id]: e.target.value }))}>
-            <option value="skip">Don&apos;t sync</option>
-            {!g.linkedTo && <option value="new">New calendar “{g.name}”</option>}
-            {calendars
+          <Select
+            value={target(g)}
+            disabled={busy}
+            width={260}
+            ariaLabel={`Sync ${g.name} with`}
+            onChange={(value) => setChoices((c) => ({ ...c, [g.id]: value }))}
+            options={[
+              { value: "skip", label: "Don't sync" },
+              ...(g.linkedTo ? [] : [{ value: "new", label: `New calendar “${g.name}”`, color: g.color }]),
               // A view-only calendar would make the household or a personal calendar view-only too.
-              .filter((c) => (g.readOnly ? c.kind === "other" : c.kind !== "holidays"))
-              .map((c) => (
-                <option key={c.id} value={c.id}>{c.name}</option>
-              ))}
-          </select>
+              ...calendars.filter((c) => (g.readOnly ? c.kind === "other" : c.kind !== "holidays")).map((c) => ({ value: c.id, label: c.name, color: c.color })),
+            ]}
+          />
         </div>
       ))}
       <div className="row">

@@ -7,7 +7,14 @@ import { eq } from "drizzle-orm";
  * SPOTIFY_CLIENT_SECRET from an app at developer.spotify.com. Tokens are kept
  * in the kv table under "spotify:tokens" and refreshed automatically.
  */
-export const SCOPES = ["user-read-playback-state", "user-modify-playback-state", "user-read-currently-playing"];
+export const SCOPES = [
+  "user-read-playback-state",
+  "user-modify-playback-state",
+  "user-read-currently-playing",
+  "user-read-recently-played",
+  "playlist-read-private",
+  "playlist-read-collaborative",
+];
 const KEY = "spotify:tokens";
 
 type Tokens = { accessToken: string; refreshToken: string; expiresAt: number };
@@ -80,8 +87,37 @@ export type NowPlaying = {
   connected: boolean;
   configured: boolean;
   playing: boolean;
-  track: { name: string; artists: string; album: string; image: string | null; durationMs: number; url: string | null } | null;
+  track: { name: string; artists: string; album: string; image: string | null; imageLarge: string | null; durationMs: number; url: string | null } | null;
   progressMs: number;
-  device: { id: string | null; name: string; type: string } | null;
+  device: { id: string | null; name: string; type: string; volume: number | null } | null;
+  shuffle: boolean;
+  repeat: "off" | "context" | "track";
   fetchedAt: number;
 };
+
+/** A track or podcast episode as the Web API returns it (only the parts used here). */
+export type SpotifyItem = {
+  uri: string;
+  name: string;
+  duration_ms: number;
+  external_urls?: { spotify?: string };
+  artists?: Array<{ name: string }>;
+  album?: { name: string; images?: Array<{ url: string; width: number | null }> };
+  show?: { name: string; images?: Array<{ url: string; width: number | null }> };
+};
+
+/** One row or cover on the Spotify page. */
+export type SpotifyTile = { uri: string; name: string; detail: string; image: string | null };
+export type SpotifyLibrary = {
+  queue: SpotifyTile[];
+  devices: Array<{ id: string; name: string; type: string; active: boolean }>;
+  playlists: SpotifyTile[];
+  recent: SpotifyTile[];
+  needsReconnect: boolean;
+};
+
+/** The cover closest to `width` pixels, to keep the iPad light. */
+export function smallImage(images: Array<{ url: string; width: number | null }> | null | undefined, width: number) {
+  const off = (w: number | null) => Math.abs((w ?? 640) - width);
+  return [...(images ?? [])].sort((a, b) => off(a.width) - off(b.width))[0]?.url ?? null;
+}

@@ -7,6 +7,7 @@ import type { CalendarInfo } from "@/lib/calendar-types";
 import { useApp } from "../AppContext";
 import { useCalendars } from "../calendar/useCalendar";
 import { Icon } from "../Icons";
+import { Select } from "../Select";
 import { PROFILE_COLORS } from "../Avatar";
 
 /** Add, rename, recolour, share or delete calendars. */
@@ -125,12 +126,13 @@ function CalendarRow({
 
 function OwnerSelect({ value, profiles, onChange }: { value: string; profiles: Array<{ id: string; name: string }>; onChange: (id: string) => void }) {
   return (
-    <select value={value} onChange={(e) => onChange(e.target.value)} style={{ width: 150, flex: "none" }} aria-label="Who sees it">
-      <option value="">Shared</option>
-      {profiles.map((p) => (
-        <option key={p.id} value={p.id}>{p.name}</option>
-      ))}
-    </select>
+    <Select
+      ariaLabel="Who sees it"
+      width={150}
+      value={value}
+      onChange={onChange}
+      options={[{ value: "", label: "Shared" }, ...profiles.map((p) => ({ value: p.id, label: p.name }))]}
+    />
   );
 }
 

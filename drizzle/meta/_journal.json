@@ -19,8 +19,15 @@
     {
       "idx": 2,
       "version": "7",
-      "when": 1797902762714,
-      "tag": "0002_google_sync",
+      "when": 1797902960515,
+      "tag": "0002_goals_and_photos",
+      "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1797903110358,
+      "tag": "0003_google_sync",
       "breakpoints": true
     }
   ]

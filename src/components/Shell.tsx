@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useEffect } from "react";
+import { useEffect, useLayoutEffect, useRef } from "react";
 import { useApp } from "./AppContext";
 import { Avatar } from "./Avatar";
 import { Icon, type IconName } from "./Icons";
@@ -10,6 +10,7 @@ import { GoogleSync } from "./GoogleSync";
 import { ProfilePicker } from "./ProfilePicker";
 import { ThemeController } from "./ThemeController";
 import { useNow } from "@/lib/client";
+import { morphFromOrigin, setMorphOrigin } from "@/lib/morph";
 import { formatTime, longDate, toWall, todayWall } from "@/lib/time";
 
 /** Sidebar pages. Add a page here to put it in the navigation rail. */
@@ -17,16 +18,37 @@ export const NAV: Array<{ href: string; label: string; icon: IconName }> = [
   { href: "/", label: "Home", icon: "home" },
   { href: "/calendar", label: "Calendar", icon: "calendar" },
   { href: "/todos", label: "To-dos", icon: "todo" },
+  { href: "/spotify", label: "Spotify", icon: "music" },
   { href: "/settings", label: "Settings", icon: "settings" },
 ];
 
+/** Pages that use the whole screen, without the sidebar and header. They bring their own way back (PageHead). */
+const FULL_SCREEN = ["/spotify", "/clock"];
+
 export function Shell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
+  const { profile, setPickerOpen } = useApp();
+  const content = useRef<HTMLDivElement>(null);
   useAutoReload();
+  // A page opened by tapping a widget grows out of that widget.
+  useLayoutEffect(() => {
+    if (pathname === "/") return;
+    const animation = morphFromOrigin(content.current!);
+    return () => animation?.cancel();
+  }, [pathname]);
   return (
-    <div className="shell">
+    <div className={`shell ${FULL_SCREEN.includes(pathname) ? "full" : ""}`}>
       <nav className="rail">
-        <div className="brand-mark" aria-hidden>◐</div>
+        <button
+          className="rail-profile"
+          aria-label={profile ? `${profile.name}. Switch profile` : "Choose profile"}
+          onClick={(e) => {
+            setMorphOrigin(e.currentTarget);
+            setPickerOpen(true);
+          }}
+        >
+          {profile ? <Avatar profile={profile} size={50} /> : <span className="avatar add" style={{ width: 50, height: 50 }} />}
+        </button>
         {NAV.map((item) => {
           const active = item.href === "/" ? pathname === "/" : pathname.startsWith(item.href);
           return (
@@ -39,7 +61,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
       </nav>
       <div className="main">
         <Header />
-        <div className="content">{children}</div>
+        <div className="content" ref={content}>{children}</div>
       </div>
       <ProfilePicker />
       <ThemeController />
@@ -56,7 +78,7 @@ function greeting(hour: number) {
 }
 
 function Header() {
-  const { profile, setPickerOpen, updateProfile } = useApp();
+  const { profile, updateProfile } = useApp();
   const now = useNow("minute");
   const wall = toWall(now);
   const use24h = !!profile?.settings?.clock24h;
@@ -76,14 +98,6 @@ function Header() {
         <span className="time">{time}</span>
         {ampm && <span className="ampm">{ampm}</span>}
         <span className="date">{longDate(todayWall(now))}</span>
-      </button>
-      <button className="header-profile" onClick={() => setPickerOpen(true)} aria-label="Switch profile">
-        {profile && <Avatar profile={profile} size={40} />}
-        <span className="header-profile-name">
-          <strong>{profile?.name ?? "Choose profile"}</strong>
-          <span className="muted">Switch profile</span>
-        </span>
-        <Icon name="down" size={16} />
       </button>
     </header>
   );

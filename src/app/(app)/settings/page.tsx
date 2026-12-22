@@ -5,6 +5,7 @@ import { useApp } from "@/components/AppContext";
 import { Avatar } from "@/components/Avatar";
 import { Icon } from "@/components/Icons";
 import { ProfileForm } from "@/components/ProfilePicker";
+import { Select } from "@/components/Select";
 import { api } from "@/lib/client";
 import type { HouseholdSettings } from "@/lib/settings";
 import { CalendarsSection } from "@/components/settings/CalendarsSection";
@@ -93,8 +94,8 @@ function ProfilesSection() {
       )}
       {current && (
         <p className="small muted">
-          Tip: tap the clock in the header to switch {current.name}&apos;s clock between 12 and 24 hours. Tap the grid
-          button on Home to choose and arrange widgets.
+          Tip: tap the clock in the header to switch {current.name}&apos;s clock between 12 and 24 hours. Hold any
+          widget on Home to move, resize, add or remove widgets.
         </p>
       )}
     </div>
@@ -108,11 +109,16 @@ function DisplaySection() {
     <div className="form-grid">
       <label>
         Light / dark
-        <select value={settings.themeMode} onChange={(e) => set("themeMode", e.target.value as HouseholdSettings["themeMode"])}>
-          <option value="auto">Automatic (sunrise / sunset)</option>
-          <option value="light">Always light</option>
-          <option value="dark">Always dark</option>
-        </select>
+        <Select
+          ariaLabel="Light or dark"
+          value={settings.themeMode}
+          onChange={(v) => set("themeMode", v as HouseholdSettings["themeMode"])}
+          options={[
+            { value: "auto", label: "Automatic (sunrise / sunset)" },
+            { value: "light", label: "Always light" },
+            { value: "dark", label: "Always dark" },
+          ]}
+        />
       </label>
       <label>
         Dim the screen from
