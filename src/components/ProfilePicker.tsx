@@ -1,20 +1,32 @@
 "use client";
 
-import { useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import { useApp } from "./AppContext";
-import { Avatar, PROFILE_COLORS } from "./Avatar";
+import { Avatar, PROFILE_COLORS, photoUrl } from "./Avatar";
 import { Icon } from "./Icons";
+import { PhotoCropper } from "./PhotoCropper";
 import { api } from "@/lib/client";
+import { morphFromOrigin } from "@/lib/morph";
 import type { Profile } from "@/lib/db/schema";
 
 /** Netflix-style "Who's here?" screen. Tap a profile, no PIN. */
 export function ProfilePicker() {
-  const { profiles, profile, selectProfile, pickerOpen, setPickerOpen, reloadProfiles, profilesLoaded } = useApp();
+  const { pickerOpen, profilesLoaded } = useApp();
+  return pickerOpen && profilesLoaded ? <PickerScreen /> : null;
+}
+
+function PickerScreen() {
+  const { profiles, profile, selectProfile, setPickerOpen, reloadProfiles } = useApp();
   const [adding, setAdding] = useState(false);
-  if (!pickerOpen || !profilesLoaded) return null;
+  const screen = useRef<HTMLDivElement>(null);
+  // Grows out of the profile picture that was tapped.
+  useLayoutEffect(() => {
+    const animation = morphFromOrigin(screen.current!);
+    return () => animation?.cancel();
+  }, []);
 
   return (
-    <div className="picker">
+    <div className="picker" ref={screen}>
       {profile && (
         <button className="icon-btn picker-close" onClick={() => setPickerOpen(false)} aria-label="Close">
           <Icon name="close" />
@@ -67,17 +79,37 @@ export function ProfileForm({
   const [color, setColor] = useState(existing?.color ?? PROFILE_COLORS[0]);
   const [emoji, setEmoji] = useState(existing?.emoji ?? "");
   const [isOwner, setIsOwner] = useState(existing?.isOwner ?? !!suggestOwner);
+  /** undefined = leave as is, null = remove, string = new picture (data URL). */
+  const [photo, setPhoto] = useState<string | null | undefined>();
+  const [cropping, setCropping] = useState<string | null>(null);
+  const fileInput = useRef<HTMLInputElement>(null);
+  const shownPhoto = photo === undefined ? photoUrl(existing ?? {}) : photo;
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+
+  function stopCropping() {
+    if (cropping) URL.revokeObjectURL(cropping);
+    setCropping(null);
+  }
 
   async function save(e: React.FormEvent) {
     e.preventDefault();
     setBusy(true);
     try {
       const payload = { name, color, emoji: emoji.trim() || null, isOwner };
-      const saved = existing
+      let saved = existing
         ? await api<Profile>(`/api/profiles/${existing.id}`, { method: "PATCH", body: payload })
         : await api<Profile>("/api/profiles", { body: payload });
+      if (photo) {
+        try {
+          saved = await api<Profile>(`/api/profiles/${saved.id}/photo`, { method: "PUT", body: { image: photo } });
+        } catch (err) {
+          // A new profile already exists at this point; saving again would add it twice.
+          if (existing) throw err;
+        }
+      } else if (photo === null && existing?.photoVersion) {
+        saved = await api<Profile>(`/api/profiles/${saved.id}/photo`, { method: "DELETE" });
+      }
       onSaved(saved);
     } catch (err) {
       setError((err as Error).message);
@@ -85,10 +117,46 @@ export function ProfileForm({
     }
   }
 
+  if (cropping) {
+    return (
+      <div className="card profile-form">
+        <PhotoCropper
+          src={cropping}
+          onCancel={stopCropping}
+          onDone={(image) => {
+            setPhoto(image);
+            stopCropping();
+          }}
+        />
+      </div>
+    );
+  }
+
   return (
     <form className="card profile-form" onSubmit={save}>
       <div className="row center">
-        <Avatar profile={{ name: name || "?", color, emoji: emoji.trim() || null }} size={72} />
+        <button type="button" className="photo-btn" onClick={() => fileInput.current?.click()} aria-label="Choose photo">
+          <Avatar profile={{ name: name || "?", color, emoji: emoji.trim() || null }} photo={shownPhoto} size={84} />
+        </button>
+        <div className="stack">
+          <button type="button" className="btn" onClick={() => fileInput.current?.click()}>
+            <Icon name="upload" size={16} /> {shownPhoto ? "Change photo" : "Add photo"}
+          </button>
+          {shownPhoto && <button type="button" className="chip" onClick={() => setPhoto(null)}>Remove photo</button>}
+        </div>
+        <input
+          ref={fileInput}
+          type="file"
+          accept="image/*"
+          className="visually-hidden"
+          tabIndex={-1}
+          aria-hidden
+          onChange={(e) => {
+            const file = e.target.files?.[0];
+            e.target.value = ""; // so the same file can be picked again
+            if (file) setCropping(URL.createObjectURL(file));
+          }}
+        />
       </div>
       <label>
         Name

@@ -1,55 +1,146 @@
 "use client";
 
-import { useState } from "react";
+import { useRouter } from "next/navigation";
+import { memo, useCallback, useEffect, useMemo, useState } from "react";
+import { createPortal } from "react-dom";
 import { useApp } from "./AppContext";
 import { Icon } from "./Icons";
 import { MorningBanner } from "./MorningBanner";
+import { MorphPopover } from "./MorphPopover";
+import { useGridDrag } from "./useGridDrag";
 import type { Profile, WidgetPlacement } from "@/lib/db/schema";
-import { GRID_COLS, GRID_ROWS, WIDGETS, findSpot, newPlacementId, overlaps, widgetMeta } from "@/widgets/catalog";
+import { setMorphOrigin } from "@/lib/morph";
+import { makeRoom } from "@/widgets/arrange";
+import { WIDGETS, newPlacementId, widgetMeta } from "@/widgets/catalog";
 import { WIDGET_COMPONENTS } from "@/widgets/registry";
 
-/** The profile's home screen: widgets on a 12 x 6 grid, with a tap-based layout editor. */
-export function HomeGrid() {
-  const { profile, updateProfile } = useApp();
-  const [editing, setEditing] = useState(false);
-  if (!profile) return null;
+/** Tapping these does their own thing instead of opening the widget's page. */
+const INTERACTIVE = "button, a, input, textarea, select, label, .todo, .goal, .tg, .month";
+/** Holding these selects text or moves a slider, so it doesn't start edit mode. */
+const NO_HOLD = "input, textarea, select";
+/** Edit mode ends by itself, so the wall display is never left wiggling. */
+const EDIT_IDLE_MS = 90_000;
 
-  const layout = profile.layout.filter((p) => WIDGET_COMPONENTS[p.type] && widgetMeta(p.type));
-  const save = (next: WidgetPlacement[]) => updateProfile(profile.id, { layout: next });
+export function HomeGrid() {
+  const { profile } = useApp();
+  return profile ? <Grid key={profile.id} profile={profile} /> : null;
+}
+
+/** Widgets only re-render for their own reasons, not for every step of a drag. */
+const Widget = memo(function Widget({ placement, profile }: { placement: WidgetPlacement; profile: Profile }) {
+  const Component = WIDGET_COMPONENTS[placement.type];
+  return <Component placement={placement} profile={profile} />;
+});
+
+/**
+ * The profile's home screen: widgets on a 12 x 6 grid. Tap a widget to open
+ * its page; hold one to move, resize, add or remove widgets.
+ */
+function Grid({ profile }: { profile: Profile }) {
+  const { updateProfile } = useApp();
+  const router = useRouter();
+  const [editing, setEditing] = useState(false);
+  const layout = useMemo(() => profile.layout.filter((p) => WIDGET_COMPONENTS[p.type] && widgetMeta(p.type)), [profile.layout]);
+  const save = useCallback(
+    (next: WidgetPlacement[]) => {
+      updateProfile(profile.id, { layout: next });
+    },
+    [updateProfile, profile.id],
+  );
+  const startEditing = useCallback(() => setEditing(true), []);
+  const { gridRef, ready, shown, active, toPx, press, takeSwallowedClick } = useGridDrag({ layout, editing, onHold: startEditing, onChange: save });
+
+  useEffect(() => {
+    if (!editing || active) return;
+    const timer = setTimeout(() => setEditing(false), EDIT_IDLE_MS);
+    return () => clearTimeout(timer);
+  }, [editing, active, layout]);
+
+  function open(e: React.MouseEvent<HTMLElement>, type: string) {
+    const target = e.target as Element;
+    // Dialogs opened by a widget live outside the cell but still bubble here in React.
+    if (editing || !e.currentTarget.contains(target) || target.closest(INTERACTIVE)) return;
+    setMorphOrigin(e.currentTarget);
+    router.push(widgetMeta(type)!.href);
+  }
+
+  const landing = active && shown.find((p) => p.id === active.id);
 
   return (
     <div className="home">
       <MorningBanner />
-      <div className={`grid ${editing ? "editing" : ""}`} style={{ "--cols": GRID_COLS, "--rows": GRID_ROWS } as React.CSSProperties}>
-        {layout.map((p) => {
-          const Widget = WIDGET_COMPONENTS[p.type];
-          return (
-            <div key={p.id} className="cell" style={{ gridColumn: `${p.x + 1} / span ${p.w}`, gridRow: `${p.y + 1} / span ${p.h}` }}>
-              <Widget placement={p} profile={profile} />
-              {editing && <EditControls placement={p} layout={layout} onChange={save} />}
-            </div>
-          );
-        })}
+      <div
+        ref={gridRef}
+        className={`grid ${editing ? "editing" : ""}`}
+        onClick={(e) => e.target === e.currentTarget && setEditing(false)}
+      >
+        {landing && <div className="cell landing" style={place(toPx(landing))} />}
+        {ready &&
+          shown.map((p, i) => {
+            const held = active?.id === p.id ? active : null;
+            return (
+              <div
+                key={p.id}
+                className={`cell ${held ? `held ${held.kind}` : ""}`}
+                style={place(held ? held.rect : toPx(p))}
+                onPointerDown={(e) => {
+                  const target = e.target as Element;
+                  if (e.currentTarget.contains(target) && !target.closest(NO_HOLD)) press(e, p.id);
+                }}
+                onClickCapture={(e) => {
+                  if (!takeSwallowedClick()) return;
+                  e.stopPropagation();
+                  e.preventDefault();
+                }}
+                onClick={(e) => open(e, p.type)}
+                onContextMenu={(e) => e.preventDefault()}
+              >
+                <div className="cell-inner" style={{ animationDelay: `${-(i % 4) * 90}ms` }}>
+                  <Widget placement={p} profile={profile} />
+                  {editing && (
+                    <div className="edit-cover">
+                      <button
+                        className="edit-remove"
+                        aria-label={`Remove ${widgetMeta(p.type)!.name}`}
+                        onPointerDown={(e) => e.stopPropagation()}
+                        onClick={() => save(layout.filter((o) => o.id !== p.id))}
+                      >
+                        <Icon name="minus" size={18} />
+                      </button>
+                      <span
+                        className="edit-resize"
+                        onPointerDown={(e) => {
+                          e.stopPropagation();
+                          press(e, p.id, "resize");
+                        }}
+                      >
+                        <Icon name="resize" size={22} />
+                      </span>
+                    </div>
+                  )}
+                </div>
+              </div>
+            );
+          })}
         {!layout.length && !editing && (
           <div className="empty-home">
             <p className="muted">No widgets yet.</p>
-            <button className="btn primary" onClick={() => setEditing(true)}>
-              Add widgets
-            </button>
+            <button className="btn primary" onClick={startEditing}>Add widgets</button>
           </div>
         )}
       </div>
-      {editing ? (
-        <EditBar profile={profile} layout={layout} onChange={save} onDone={() => setEditing(false)} />
-      ) : (
-        <button className="fab" onClick={() => setEditing(true)} aria-label="Edit layout">
-          <Icon name="grid" size={18} />
-        </button>
-      )}
+      {editing && createPortal(<EditBar profile={profile} layout={layout} onChange={save} onDone={() => setEditing(false)} />, document.body)}
     </div>
   );
 }
 
+const place = (r: { left: number; top: number; width: number; height: number }): React.CSSProperties => ({
+  transform: `translate3d(${r.left}px, ${r.top}px, 0)`,
+  width: r.width,
+  height: r.height,
+});
+
+/** Floats over the header, so the grid doesn't change size under the finger when edit mode starts. */
 function EditBar({
   profile,
   layout,
@@ -61,87 +152,39 @@ function EditBar({
   onChange: (l: WidgetPlacement[]) => void;
   onDone: () => void;
 }) {
-  const [message, setMessage] = useState("");
+  const [full, setFull] = useState(false);
   const available = WIDGETS.filter((w) => !w.ownerOnly || profile.isOwner);
-  function add(type: string) {
-    const meta = widgetMeta(type)!;
-    for (const size of [meta.defaultSize, meta.minSize]) {
-      const spot = findSpot(layout, size.w, size.h);
-      if (spot) {
-        onChange([...layout, { id: newPlacementId(type), type, ...spot, ...size }]);
-        setMessage("");
-        return;
-      }
-    }
-    setMessage("No room. Shrink or remove a widget first.");
-  }
   return (
-    <div className="edit-bar card">
-      <strong>Edit layout</strong>
-      <span className="muted small">Add:</span>
-      {available.map((w) => (
-        <button key={w.type} className="chip" onClick={() => add(w.type)}>
-          <Icon name="plus" size={14} /> {w.name}
-        </button>
-      ))}
-      {message && <span className="error small">{message}</span>}
-      <span className="spacer" />
-      <button className="btn primary" onClick={onDone}>
-        Done
-      </button>
-    </div>
-  );
-}
-
-function EditControls({
-  placement,
-  layout,
-  onChange,
-}: {
-  placement: WidgetPlacement;
-  layout: WidgetPlacement[];
-  onChange: (l: WidgetPlacement[]) => void;
-}) {
-  const meta = widgetMeta(placement.type)!;
-  function apply(delta: Partial<Record<"x" | "y" | "w" | "h", number>>) {
-    const next = { ...placement };
-    for (const k of ["x", "y", "w", "h"] as const) next[k] += delta[k] ?? 0;
-    const fits =
-      next.x >= 0 &&
-      next.y >= 0 &&
-      next.x + next.w <= GRID_COLS &&
-      next.y + next.h <= GRID_ROWS &&
-      next.w >= meta.minSize.w &&
-      next.h >= meta.minSize.h &&
-      !layout.some((o) => o.id !== placement.id && overlaps(o, next));
-    if (fits) onChange(layout.map((o) => (o.id === placement.id ? next : o)));
-  }
-  return (
-    <div className="edit-overlay">
-      <div className="edit-title">{meta.name}</div>
-      <div className="edit-pad">
-        <span />
-        <button onClick={() => apply({ y: -1 })} aria-label="Move up"><Icon name="up" /></button>
-        <span />
-        <button onClick={() => apply({ x: -1 })} aria-label="Move left"><Icon name="left" /></button>
-        <button className="danger" onClick={() => onChange(layout.filter((o) => o.id !== placement.id))} aria-label="Remove">
-          <Icon name="trash" />
-        </button>
-        <button onClick={() => apply({ x: 1 })} aria-label="Move right"><Icon name="right" /></button>
-        <span />
-        <button onClick={() => apply({ y: 1 })} aria-label="Move down"><Icon name="down" /></button>
-        <span />
-      </div>
-      <div className="edit-size">
-        <span className="small">Width</span>
-        <button onClick={() => apply({ w: -1 })}>−</button>
-        <b>{placement.w}</b>
-        <button onClick={() => apply({ w: 1 })}>+</button>
-        <span className="small">Height</span>
-        <button onClick={() => apply({ h: -1 })}>−</button>
-        <b>{placement.h}</b>
-        <button onClick={() => apply({ h: 1 })}>+</button>
-      </div>
+    <div className="edit-bar">
+      <MorphPopover className="btn" ariaLabel="Add widget" trigger={<><Icon name="plus" size={16} /> Add widget</>}>
+        {(close) => (
+          <>
+            {available.map((w) => (
+              <button
+                key={w.type}
+                type="button"
+                role="menuitem"
+                className="morph-item"
+                onClick={() => {
+                  const next = makeRoom(layout, w.type, newPlacementId(w.type));
+                  setFull(!next);
+                  if (!next) return;
+                  onChange(next);
+                  close();
+                }}
+              >
+                <span className="grow">
+                  <strong>{w.name}</strong>
+                  <span className="small muted">{w.description}</span>
+                </span>
+                {layout.some((p) => p.type === w.type) ? <span className="small muted">Added</span> : <Icon name="plus" size={16} />}
+              </button>
+            ))}
+            {full && <p className="error small morph-note">No room left. Remove a widget first.</p>}
+          </>
+        )}
+      </MorphPopover>
+      <button className="btn primary" onClick={onDone}>Done</button>
     </div>
   );
 }

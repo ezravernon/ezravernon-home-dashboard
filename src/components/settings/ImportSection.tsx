@@ -6,6 +6,7 @@ import { api } from "@/lib/client";
 import { parseIcs, parseVcfBirthdays, type ParsedCalendar } from "@/lib/ics";
 import { useApp } from "../AppContext";
 import { useCalendars } from "../calendar/useCalendar";
+import { Select } from "../Select";
 import { Icon } from "../Icons";
 
 /** Files from a dropped item; a dropped folder (Safari unzips Google's export) is read recursively. */
@@ -151,17 +152,17 @@ export function ImportSection() {
               {cal.events.length} events{cal.skipped ? `, ${cal.skipped} unreadable` : ""} · {cal.file}
             </div>
           </div>
-          <select
+          <Select
+            ariaLabel="Import into"
+            width={260}
             value={cal.target}
-            style={{ width: 260 }}
-            onChange={(e) => setPending((p) => p.map((x, j) => (j === i ? { ...x, target: e.target.value } : x)))}
-          >
-            <option value={NEW}>New calendar “{cal.name}”</option>
-            {writable.map((c) => (
-              <option key={c.id} value={c.id}>Add to {c.name}</option>
-            ))}
-            <option value={SKIP}>Don&apos;t import</option>
-          </select>
+            onChange={(target) => setPending((p) => p.map((x, j) => (j === i ? { ...x, target } : x)))}
+            options={[
+              { value: NEW, label: `New calendar “${cal.name}”` },
+              ...writable.map((c) => ({ value: c.id, label: `Add to ${c.name}`, color: c.color })),
+              { value: SKIP, label: "Don't import" },
+            ]}
+          />
         </div>
       ))}
       {pending.length > 0 && (

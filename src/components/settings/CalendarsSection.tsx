@@ -5,6 +5,7 @@ import { api } from "@/lib/client";
 import { useApp } from "../AppContext";
 import { useCalendars } from "../calendar/useCalendar";
 import { Icon } from "../Icons";
+import { Select } from "../Select";
 import { PROFILE_COLORS } from "../Avatar";
 
 /** Rename, recolour, share or delete calendars. */
@@ -37,12 +38,13 @@ export function CalendarsSection() {
           )}
           {c.kind === "other" && (
             <>
-              <select value={c.profileId ?? ""} onChange={(e) => patch(c.id, { profileId: e.target.value || null })} style={{ width: 140 }}>
-                <option value="">Shared</option>
-                {profiles.map((p) => (
-                  <option key={p.id} value={p.id}>{p.name}</option>
-                ))}
-              </select>
+              <Select
+                ariaLabel="Who sees it"
+                width={140}
+                value={c.profileId ?? ""}
+                onChange={(v) => patch(c.id, { profileId: v || null })}
+                options={[{ value: "", label: "Shared" }, ...profiles.map((p) => ({ value: p.id, label: p.name }))]}
+              />
               {confirm === c.id ? (
                 <button
                   className="btn danger"

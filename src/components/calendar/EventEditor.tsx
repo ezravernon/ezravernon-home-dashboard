@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { Modal } from "../Modal";
+import { Select } from "../Select";
 import { api } from "@/lib/client";
 import type { CalendarInfo, EditScope, EventInput, Instance } from "@/lib/calendar-types";
 import { WEEKDAYS, buildRRule, describeRule, parseRRule, type RepeatModel } from "@/lib/recurrence";
@@ -146,11 +147,7 @@ export function EventEditor(props: Props) {
       <div className="form-grid two">
         <label>
           Calendar
-          <select value={calendarId} onChange={(e) => setCalendarId(e.target.value)}>
-            {writable.map((c) => (
-              <option key={c.id} value={c.id}>{c.name}</option>
-            ))}
-          </select>
+          <Select ariaLabel="Calendar" value={calendarId} onChange={setCalendarId} options={writable.map((c) => ({ value: c.id, label: c.name, color: c.color }))} />
         </label>
         <label className="check" style={{ alignSelf: "end", height: 44 }}>
           <input type="checkbox" checked={allDay} onChange={(e) => setAllDay(e.target.checked)} /> All day

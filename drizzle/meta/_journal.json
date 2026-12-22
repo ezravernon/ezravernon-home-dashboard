@@ -8,6 +8,13 @@
       "when": 1797833309650,
       "tag": "0000_init",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1797902327773,
+      "tag": "0001_goals_and_photos",
+      "breakpoints": true
     }
   ]
 }
