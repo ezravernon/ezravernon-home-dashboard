@@ -1,0 +1,1 @@
+ALTER TABLE "events" ADD COLUMN "type" text DEFAULT 'event' NOT NULL;

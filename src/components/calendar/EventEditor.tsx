@@ -3,10 +3,14 @@
 import { useState } from "react";
 import { Modal } from "../Modal";
 import { Select } from "../Select";
+import { AutoTextarea } from "../AutoTextarea";
+import { useInstances } from "./useCalendar";
+import { workingMinutes } from "@/lib/working-hours";
+import type { EventType, Profile } from "@/lib/db/schema";
 import { api } from "@/lib/client";
 import type { CalendarInfo, EditScope, EventInput, Instance } from "@/lib/calendar-types";
 import { WEEKDAYS, buildRRule, describeRule, parseRRule, type RepeatModel } from "@/lib/recurrence";
-import { addDays, addMinutes, minutesBetween, formatTime, longDate } from "@/lib/time";
+import { addDays, addMinutes, dayOfWeek, minutesBetween, formatTime, longDate, todayWall } from "@/lib/time";
 
 type Props = {
   instance?: Instance;
@@ -15,9 +19,10 @@ type Props = {
   allDay?: boolean;
   calendars: CalendarInfo[];
   defaultCalendarId?: string;
+  profile: Profile;
   use24h: boolean;
   onClose: () => void;
-  onSaved: () => void;
+  onSaved: (calendarId: string) => void;
 };
 
 const DAY_LABELS: Record<string, string> = { MO: "M", TU: "T", WE: "W", TH: "T", FR: "F", SA: "S", SU: "S" };
@@ -31,6 +36,7 @@ export function EventEditor(props: Props) {
 
   const [title, setTitle] = useState(instance?.title ?? "");
   const [calendarId, setCalendarId] = useState(instance?.calendarId ?? props.defaultCalendarId ?? writable[0]?.id ?? "");
+  const [type, setType] = useState<EventType>(instance?.type ?? "event");
   const [allDay, setAllDay] = useState(initAllDay);
   const [startDate, setStartDate] = useState(initStart.slice(0, 10));
   const [startTime, setStartTime] = useState(initAllDay ? "09:00" : initStart.slice(11, 16));
@@ -73,7 +79,7 @@ export function EventEditor(props: Props) {
     setStartTime(v);
   }
 
-  const input = (): EventInput => ({ calendarId, title, notes, location, allDay, start, end, rrule });
+  const input = (): EventInput => ({ calendarId, type, title: title.trim() || (type === "focus" ? "Focus time" : ""), notes, location, allDay, start, end, rrule });
 
   async function run(action: "save" | "delete", scope: EditScope) {
     setBusy(true);
@@ -94,7 +100,7 @@ export function EventEditor(props: Props) {
         const q = new URLSearchParams({ scope, originalStart: instance.originalStart ?? instance.start });
         await api(`/api/events/${target}?${q}`, { method: "DELETE" });
       }
-      onSaved();
+      onSaved(calendarId);
       onClose();
     } catch (e) {
       setError((e as Error).message);
@@ -112,7 +118,7 @@ export function EventEditor(props: Props) {
     return (
       <Modal title={instance.title} onClose={onClose}>
         <p>{longDate(instance.start.slice(0, 10))}</p>
-        {instance.notes && <p className="muted">{instance.notes}</p>}
+        {instance.notes && <p className="muted notes-text">{instance.notes}</p>}
         <p className="small muted">From the built-in BC holidays calendar.</p>
       </Modal>
     );
@@ -143,15 +149,33 @@ export function EventEditor(props: Props) {
 
   return (
     <Modal title={instance ? "Edit event" : "New event"} onClose={onClose}>
-      <input className="title-input" value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Title" autoFocus={!instance} />
+      <div className="segmented" style={{ alignSelf: "flex-start" }}>
+        {(["event", "focus"] as const).map((t) => (
+          <button
+            key={t}
+            className={type === t ? "on" : ""}
+            onClick={() => {
+              setType(t);
+              if (t === "focus") setAllDay(false);
+            }}
+          >
+            {t === "focus" ? "Focus time" : "Event"}
+          </button>
+        ))}
+      </div>
+      <input className="title-input" value={title} onChange={(e) => setTitle(e.target.value)} placeholder={type === "focus" ? "Focus time" : "Title"} autoFocus={!instance} />
       <div className="form-grid two">
         <label>
           Calendar
           <Select ariaLabel="Calendar" value={calendarId} onChange={setCalendarId} options={writable.map((c) => ({ value: c.id, label: c.name, color: c.color }))} />
         </label>
-        <label className="check" style={{ alignSelf: "end", height: 44 }}>
-          <input type="checkbox" checked={allDay} onChange={(e) => setAllDay(e.target.checked)} /> All day
-        </label>
+        {type === "focus" ? (
+          <span className="small muted" style={{ alignSelf: "center" }}>Blocks this time for uninterrupted work.</span>
+        ) : (
+          <label className="check" style={{ alignSelf: "end", height: 44 }}>
+            <input type="checkbox" checked={allDay} onChange={(e) => setAllDay(e.target.checked)} /> All day
+          </label>
+        )}
         <label>
           Starts
           <div className="row">
@@ -178,16 +202,16 @@ export function EventEditor(props: Props) {
         }}
       />
 
-      <div className="form-grid two">
-        <label>
-          Location
-          <input value={location} onChange={(e) => setLocation(e.target.value)} placeholder="Optional" />
-        </label>
-        <label>
-          Notes
-          <input value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="Optional" />
-        </label>
-      </div>
+      <label>
+        Location
+        <input value={location} onChange={(e) => setLocation(e.target.value)} placeholder="Optional" />
+      </label>
+      <label>
+        Notes
+        <AutoTextarea value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="Optional" />
+      </label>
+
+      {!allDay && <TimeNotices type={type} start={start} end={end} seriesId={instance?.seriesId} calendars={calendars} profile={props.profile} use24h={use24h} />}
 
       {error && <p className="error">{error}</p>}
       <div className="row">
@@ -203,11 +227,56 @@ export function EventEditor(props: Props) {
           </span>
         )}
         <button className="btn" onClick={onClose}>Cancel</button>
-        <button className="btn primary" disabled={busy || !title.trim() || !calendarId} onClick={() => submit("save")}>
+        <button className="btn primary" disabled={busy || (type === "event" && !title.trim()) || !calendarId} onClick={() => submit("save")}>
           Save
         </button>
       </div>
     </Modal>
+  );
+}
+
+/** Points out clashes with focus time, and focus time that clashes or falls outside working hours. */
+function TimeNotices({
+  type,
+  start,
+  end,
+  seriesId,
+  calendars,
+  profile,
+  use24h,
+}: {
+  type: EventType;
+  start: string;
+  end: string;
+  seriesId?: string;
+  calendars: CalendarInfo[];
+  profile: Profile;
+  use24h: boolean;
+}) {
+  // Date and time boxes are briefly empty while being edited.
+  const valid = start.length === 16 && end.length === 16 && end > start;
+  const from = valid ? start.slice(0, 10) : todayWall();
+  const mine = calendars.filter((c) => !c.readOnly && (c.profileId === null || c.profileId === profile.id));
+  const { instances } = useInstances(from, addDays(valid ? end.slice(0, 10) : from, 1), mine.map((c) => c.id));
+  if (!valid) return null;
+
+  const clashes = instances.filter((i) => !i.allDay && i.seriesId !== seriesId && i.start < end && i.end > start && (type === "focus" || i.type === "focus"));
+  const day = start.slice(0, 10);
+  const hours = profile.settings.workingHours;
+  const outside =
+    type === "focus" &&
+    !!hours?.enabled &&
+    !workingMinutes(hours, dayOfWeek(day)).some(([a, b]) => minutesBetween(`${day}T00:00`, start) >= a && minutesBetween(`${day}T00:00`, end) <= b);
+
+  return (
+    <>
+      {clashes.length > 0 && (
+        <p className="notice">
+          Overlaps {clashes.map((i) => `${i.title} (${formatTime(i.start, use24h)} – ${formatTime(i.end, use24h)})`).join(", ")}
+        </p>
+      )}
+      {outside && <p className="notice">Outside your working hours</p>}
+    </>
   );
 }
 

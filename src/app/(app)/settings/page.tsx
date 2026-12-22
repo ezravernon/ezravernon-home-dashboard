@@ -9,6 +9,7 @@ import { Select } from "@/components/Select";
 import { api } from "@/lib/client";
 import type { HouseholdSettings } from "@/lib/settings";
 import { CalendarsSection } from "@/components/settings/CalendarsSection";
+import { WorkingHoursSection } from "@/components/settings/WorkingHoursSection";
 import { ImportSection } from "@/components/settings/ImportSection";
 import { SpotifySection } from "@/components/settings/SpotifySection";
 import { FitnessSection } from "@/components/settings/FitnessSection";
@@ -20,6 +21,7 @@ import { Suspense } from "react";
 const SECTIONS: Array<{ id: string; title: string; Component: () => React.ReactNode }> = [
   { id: "profiles", title: "Profiles", Component: ProfilesSection },
   { id: "calendars", title: "Calendars", Component: CalendarsSection },
+  { id: "working-hours", title: "Working hours", Component: WorkingHoursSection },
   { id: "import", title: "Import from Google", Component: ImportSection },
   { id: "spotify", title: "Spotify", Component: () => <Suspense><SpotifySection /></Suspense> },
   { id: "fitness", title: "Fitness (COROS)", Component: () => <Suspense><FitnessSection /></Suspense> },

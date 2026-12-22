@@ -27,8 +27,9 @@ export function MorningBanner() {
 }
 
 function BannerBody({ profile, today }: { profile: Profile; today: string }) {
-  const { visible } = useCalendars(profile);
-  const { instances, loaded } = useInstances(today, addDays(today, 1), visible.map((c) => c.id));
+  // Hidden calendars still count here, so a toggle left off never hides something in the morning.
+  const { available } = useCalendars(profile);
+  const { instances, loaded } = useInstances(today, addDays(today, 1), available.map((c) => c.id));
   const { data: weather } = useWeather();
   const forecast = weather?.days.find((d) => d.date === today);
   const use24h = !!profile.settings?.clock24h;

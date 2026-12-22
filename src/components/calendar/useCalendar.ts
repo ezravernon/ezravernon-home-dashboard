@@ -9,7 +9,10 @@ const EVERYONE_KEY = "hd.calendar.everyone";
 const listeners = new Set<() => void>();
 const subscribe = (l: () => void) => (listeners.add(l), () => listeners.delete(l));
 
-/** Calendars the profile sees: shared ones, its own, and (optionally) everyone's. */
+/**
+ * `available`: calendars the profile sees (shared ones, its own, and optionally everyone's).
+ * `visible`: those not switched off with the quick toggles.
+ */
 export function useCalendars(profile: Profile | null) {
   const { data: calendars = [], reload } = useApi<CalendarInfo[]>("/api/calendars", 15 * 60_000);
   const everyone = useSyncExternalStore(subscribe, () => localStorage.getItem(EVERYONE_KEY) === "1", () => false);
@@ -17,13 +20,21 @@ export function useCalendars(profile: Profile | null) {
     localStorage.setItem(EVERYONE_KEY, on ? "1" : "0");
     listeners.forEach((l) => l());
   }, []);
-  const visible = useMemo(
+  const available = useMemo(
     () => calendars.filter((c) => everyone || c.profileId === null || c.profileId === profile?.id),
     [calendars, everyone, profile?.id],
   );
+  const hiddenIds = profile?.settings?.hiddenCalendars;
+  const visible = useMemo(() => available.filter((c) => !hiddenIds?.includes(c.id)), [available, hiddenIds]);
   const colors = useMemo(() => Object.fromEntries(calendars.map((c) => [c.id, c.color])), [calendars]);
-  return { calendars, visible, colors, everyone, setEveryone, reload };
+  return { calendars, available, visible, colors, everyone, setEveryone, reload };
 }
+
+/** Only the occurrences on these calendars. Filtering here makes the quick toggles instant. */
+export const onCalendars = (instances: Instance[], calendars: CalendarInfo[]) => {
+  const ids = new Set(calendars.map((c) => c.id));
+  return instances.filter((i) => ids.has(i.calendarId));
+};
 
 /** Occurrences in [from, to) for the given calendars, refreshed every few minutes. */
 export function useInstances(from: string, to: string, calendarIds: string[]) {

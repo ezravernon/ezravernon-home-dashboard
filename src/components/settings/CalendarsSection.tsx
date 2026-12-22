@@ -2,80 +2,173 @@
 
 import { useState } from "react";
 import { api } from "@/lib/client";
+import { normalizeHex } from "@/lib/color";
+import type { CalendarInfo } from "@/lib/calendar-types";
 import { useApp } from "../AppContext";
 import { useCalendars } from "../calendar/useCalendar";
 import { Icon } from "../Icons";
 import { Select } from "../Select";
 import { PROFILE_COLORS } from "../Avatar";
 
-/** Rename, recolour, share or delete calendars. */
+/** Add, rename, recolour, share or delete calendars. */
 export function CalendarsSection() {
   const { profile, profiles } = useApp();
   const { calendars, reload } = useCalendars(profile);
-  const [confirm, setConfirm] = useState<string | null>(null);
   const [name, setName] = useState("");
-  const owner = (id: string | null) => (id ? profiles.find((p) => p.id === id)?.name ?? "Profile" : "Shared");
-  const patch = async (id: string, body: object) => {
-    await api(`/api/calendars/${id}`, { method: "PATCH", body });
-    reload();
-  };
+  const [color, setColor] = useState(PROFILE_COLORS[7]);
+  const [ownerId, setOwnerId] = useState("");
+  const [error, setError] = useState("");
+
+  async function run(action: () => Promise<unknown>) {
+    setError("");
+    try {
+      await action();
+    } catch (e) {
+      setError((e as Error).message);
+    }
+    await reload();
+  }
 
   return (
     <div className="stack">
       {calendars.map((c) => (
-        <div key={c.id} className="list-row">
-          <span className="cal-dot" style={{ background: c.color }} />
-          <div className="grow">
-            <strong>{c.name}</strong>
-            <span className="small muted"> · {c.kind === "holidays" ? "Built in" : owner(c.profileId)}</span>
-          </div>
-          {!c.readOnly && (
-            <div className="swatches small-swatches">
-              {PROFILE_COLORS.map((col) => (
-                <button key={col} className={`swatch ${col === c.color ? "on" : ""}`} style={{ background: col }} onClick={() => patch(c.id, { color: col })} aria-label="Colour" />
-              ))}
-            </div>
-          )}
-          {c.kind === "other" && (
-            <>
-              <Select
-                ariaLabel="Who sees it"
-                width={140}
-                value={c.profileId ?? ""}
-                onChange={(v) => patch(c.id, { profileId: v || null })}
-                options={[{ value: "", label: "Shared" }, ...profiles.map((p) => ({ value: p.id, label: p.name }))]}
-              />
-              {confirm === c.id ? (
-                <button
-                  className="btn danger"
-                  onClick={async () => {
-                    await api(`/api/calendars/${c.id}`, { method: "DELETE" });
-                    setConfirm(null);
-                    reload();
-                  }}
-                >
-                  Delete with its events
-                </button>
-              ) : (
-                <button className="icon-btn" onClick={() => setConfirm(c.id)} aria-label="Delete"><Icon name="trash" /></button>
-              )}
-            </>
-          )}
-        </div>
+        <CalendarRow
+          key={c.id}
+          calendar={c}
+          owner={c.kind === "holidays" ? "Built in" : c.profileId ? (profiles.find((p) => p.id === c.profileId)?.name ?? "Profile") : "Shared"}
+          profiles={profiles}
+          onPatch={(body) => run(() => api(`/api/calendars/${c.id}`, { method: "PATCH", body }))}
+          onDelete={() => run(() => api(`/api/calendars/${c.id}`, { method: "DELETE" }))}
+        />
       ))}
+      {error && <p className="error">{error}</p>}
       <form
-        className="row"
-        onSubmit={async (e) => {
+        className="calendar-add"
+        onSubmit={(e) => {
           e.preventDefault();
           if (!name.trim()) return;
-          await api("/api/calendars", { body: { name } });
-          setName("");
-          reload();
+          run(async () => {
+            await api("/api/calendars", { body: { name, color, profileId: ownerId || null } });
+            setName("");
+          });
         }}
       >
-        <input value={name} onChange={(e) => setName(e.target.value)} placeholder="New calendar name" />
-        <button className="btn" disabled={!name.trim()}>Add calendar</button>
+        <strong>Add a calendar</strong>
+        <div className="row">
+          <input value={name} onChange={(e) => setName(e.target.value)} placeholder="Work, Errands, Projects…" aria-label="New calendar name" />
+          <OwnerSelect value={ownerId} profiles={profiles} onChange={setOwnerId} />
+          <button className="btn primary" disabled={!name.trim()}>Add</button>
+        </div>
+        <ColorPicker value={color} onChange={setColor} />
       </form>
+    </div>
+  );
+}
+
+function CalendarRow({
+  calendar: c,
+  owner,
+  profiles,
+  onPatch,
+  onDelete,
+}: {
+  calendar: CalendarInfo;
+  owner: string;
+  profiles: Array<{ id: string; name: string }>;
+  onPatch: (body: object) => void;
+  onDelete: () => void;
+}) {
+  const [editing, setEditing] = useState(false);
+  const [confirm, setConfirm] = useState(false);
+  const [name, setName] = useState(c.name);
+  const rename = () => {
+    if (name.trim() && name.trim() !== c.name) onPatch({ name: name.trim() });
+    else setName(c.name);
+  };
+  const editable = c.kind === "other";
+
+  return (
+    <div className="calendar-row">
+      <div className="row">
+        <span className="cal-dot" style={{ background: c.color }} />
+        <div className="grow">
+          <strong>{c.name}</strong>
+          <span className="small muted"> · {owner}</span>
+        </div>
+        {!c.readOnly && (
+          <button className={`icon-btn ${editing ? "on" : ""}`} onClick={() => setEditing(!editing)} aria-label={`Edit ${c.name}`}>
+            <Icon name="edit" />
+          </button>
+        )}
+      </div>
+      {editing && (
+        <div className="stack calendar-edit">
+          <ColorPicker value={c.color} onChange={(color) => onPatch({ color })} />
+          {editable && (
+            <div className="row">
+              <input value={name} aria-label="Calendar name" onChange={(e) => setName(e.target.value)} onBlur={rename} onKeyDown={(e) => e.key === "Enter" && e.currentTarget.blur()} />
+              <OwnerSelect value={c.profileId ?? ""} profiles={profiles} onChange={(id) => onPatch({ profileId: id || null })} />
+              {confirm ? (
+                <>
+                  <button className="btn danger" onClick={onDelete}>Delete with its events</button>
+                  <button className="btn" onClick={() => setConfirm(false)}>Keep</button>
+                </>
+              ) : (
+                <button className="icon-btn" onClick={() => setConfirm(true)} aria-label={`Delete ${c.name}`}><Icon name="trash" /></button>
+              )}
+            </div>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function OwnerSelect({ value, profiles, onChange }: { value: string; profiles: Array<{ id: string; name: string }>; onChange: (id: string) => void }) {
+  return (
+    <Select
+      ariaLabel="Who sees it"
+      width={150}
+      value={value}
+      onChange={onChange}
+      options={[{ value: "", label: "Shared" }, ...profiles.map((p) => ({ value: p.id, label: p.name }))]}
+    />
+  );
+}
+
+/** Preset swatches plus any hex colour, typed or picked. */
+function ColorPicker({ value, onChange }: { value: string; onChange: (hex: string) => void }) {
+  // What's being typed; null shows the saved colour.
+  const [draft, setDraft] = useState<string | null>(null);
+  const hex = draft === null ? value : normalizeHex(draft);
+  const commit = () => {
+    if (draft !== null && hex && hex !== value) onChange(hex);
+    setDraft(null);
+  };
+  return (
+    <div className="color-picker">
+      {PROFILE_COLORS.map((c) => (
+        <button type="button" key={c} className={`swatch ${c === value ? "on" : ""}`} style={{ background: c }} onClick={() => onChange(c)} aria-label={`Colour ${c}`} />
+      ))}
+      <label className="color-well" style={{ background: hex ?? value }} title="Pick any colour">
+        {/* Saved on blur: the system picker fires a change for every step of a drag. */}
+        <input type="color" value={hex ?? value} onChange={(e) => setDraft(e.target.value)} onBlur={commit} aria-label="Pick any colour" />
+      </label>
+      <input
+        className={`hex-input ${hex ? "" : "invalid"}`}
+        value={draft ?? value}
+        onChange={(e) => setDraft(e.target.value)}
+        onBlur={commit}
+        onKeyDown={(e) => {
+          if (e.key !== "Enter") return;
+          e.preventDefault();
+          e.currentTarget.blur();
+        }}
+        aria-label="Hex colour"
+        spellCheck={false}
+        autoCapitalize="off"
+        maxLength={7}
+      />
     </div>
   );
 }

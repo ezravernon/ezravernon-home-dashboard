@@ -1,12 +1,14 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import { useApp } from "../AppContext";
 import { Icon } from "../Icons";
+import { Modal } from "../Modal";
 import type { Profile } from "@/lib/db/schema";
-import type { Instance } from "@/lib/calendar-types";
+import type { CalendarInfo, Instance } from "@/lib/calendar-types";
 import { useNow } from "@/lib/client";
-import { addDays, addMonths, longDate, monthName, startOfWeek, todayWall, toWall } from "@/lib/time";
-import { useCalendars, useInstances } from "./useCalendar";
+import { addDays, addMonths, formatTime, longDate, monthName, startOfWeek, todayWall, toWall } from "@/lib/time";
+import { onCalendars, useCalendars, useInstances } from "./useCalendar";
 import { TimeGrid } from "./TimeGrid";
 import { MonthGrid, monthRange } from "./MonthGrid";
 import { EventEditor } from "./EventEditor";
@@ -25,7 +27,10 @@ export function CalendarView({ profile, compact = false, initialMode = "day" }: 
   // Follow "today" across midnight unless the user has navigated elsewhere.
   const anchor = anchorState ?? today;
   const [editing, setEditing] = useState<null | { instance?: Instance; start?: string; allDay?: boolean }>(null);
-  const { calendars, visible, colors, everyone, setEveryone } = useCalendars(profile);
+  const [choosing, setChoosing] = useState(false);
+  const { updateProfile } = useApp();
+  const { calendars, available, visible, colors, everyone, setEveryone } = useCalendars(profile);
+  const personalId = calendars.find((c) => c.kind === "personal" && c.profileId === profile.id)?.id;
   const use24h = !!profile.settings?.clock24h;
 
   const range = useMemo(() => {
@@ -37,7 +42,17 @@ export function CalendarView({ profile, compact = false, initialMode = "day" }: 
     return { ...monthRange(anchor), days: [] as string[] };
   }, [mode, anchor]);
 
-  const { instances, reload } = useInstances(range.from, range.to, visible.map((c) => c.id));
+  const { instances: all, reload } = useInstances(range.from, range.to, available.map((c) => c.id));
+  const instances = useMemo(() => onCalendars(all, visible), [all, visible]);
+
+  const setShown = (id: string, shown: boolean) => {
+    const others = (profile.settings.hiddenCalendars ?? []).filter((x) => x !== id);
+    return updateProfile(profile.id, { settings: { ...profile.settings, hiddenCalendars: shown ? others : [...others, id] } });
+  };
+  const toggles = <CalendarToggles calendars={available} visible={visible} onChange={setShown} />;
+
+  const nowWall = toWall(now);
+  const focus = all.find((i) => i.type === "focus" && i.calendarId === personalId && i.start <= nowWall && i.end > nowWall);
 
   const step = (dir: number) =>
     setAnchor(mode === "day" ? addDays(anchor, dir) : mode === "week" ? addDays(anchor, 7 * dir) : addMonths(anchor, dir));
@@ -53,7 +68,6 @@ export function CalendarView({ profile, compact = false, initialMode = "day" }: 
         ? `${monthName(range.from, true)} ${Number(range.from.slice(8))} – ${monthName(addDays(range.to, -1), true)} ${Number(addDays(range.to, -1).slice(8))}`
         : `${monthName(anchor)} ${anchor.slice(0, 4)}`;
 
-  const personal = calendars.find((c) => c.kind === "personal" && c.profileId === profile.id);
   const nextHour = () => {
     const base = anchor === today ? toWall(now) : `${anchor}T09:00`;
     const hour = Math.min(23, Number(base.slice(11, 13)) + (anchor === today ? 1 : 0));
@@ -66,6 +80,7 @@ export function CalendarView({ profile, compact = false, initialMode = "day" }: 
         <div className="cal-title">
           <h2>{title}</h2>
           {mode === "day" && anchor === today && <span className="muted small">{longDate(today)}</span>}
+          {focus && <span className="focus-now small">Focusing until {formatTime(focus.end, use24h)}</span>}
         </div>
         <div className="row">
           <button className="icon-btn" onClick={() => step(-1)} aria-label="Previous"><Icon name="left" /></button>
@@ -78,6 +93,11 @@ export function CalendarView({ profile, compact = false, initialMode = "day" }: 
               </button>
             ))}
           </div>
+          {compact && (
+            <button className={`icon-btn ${visible.length < available.length ? "filtered" : ""}`} onClick={() => setChoosing(true)} aria-label="Choose calendars">
+              <Icon name="layers" />
+            </button>
+          )}
           {!compact && (
             <button className={`chip ${everyone ? "on" : ""}`} onClick={() => setEveryone(!everyone)}>
               Everyone&apos;s
@@ -108,6 +128,7 @@ export function CalendarView({ profile, compact = false, initialMode = "day" }: 
           items={instances}
           colors={colors}
           use24h={use24h}
+          workingHours={profile.settings.workingHours}
           hourHeight={compact ? 44 : 52}
           showHeader={mode === "week"}
           onPick={(instance) => setEditing({ instance })}
@@ -115,12 +136,11 @@ export function CalendarView({ profile, compact = false, initialMode = "day" }: 
         />
       )}
 
-      {!compact && (
-        <div className="cal-legend">
-          {visible.map((c) => (
-            <span key={c.id} className="small muted"><i style={{ background: c.color }} /> {c.name}</span>
-          ))}
-        </div>
+      {!compact && toggles}
+      {choosing && (
+        <Modal title="Calendars to show" onClose={() => setChoosing(false)}>
+          {toggles}
+        </Modal>
       )}
 
       {editing && (
@@ -128,13 +148,34 @@ export function CalendarView({ profile, compact = false, initialMode = "day" }: 
           instance={editing.instance}
           start={editing.start}
           allDay={editing.allDay}
-          calendars={visible}
-          defaultCalendarId={personal?.id}
+          calendars={available}
+          defaultCalendarId={personalId}
+          profile={profile}
           use24h={use24h}
           onClose={() => setEditing(null)}
-          onSaved={reload}
+          onSaved={(calendarId) => {
+            // An event saved to a hidden calendar would seem to vanish, so show that calendar.
+            if (!visible.some((c) => c.id === calendarId)) setShown(calendarId, true);
+            reload();
+          }}
         />
       )}
+    </div>
+  );
+}
+
+/** One tap shows or hides a calendar for this profile. */
+function CalendarToggles({ calendars, visible, onChange }: { calendars: CalendarInfo[]; visible: CalendarInfo[]; onChange: (id: string, shown: boolean) => void }) {
+  return (
+    <div className="cal-toggles">
+      {calendars.map((c) => {
+        const on = visible.includes(c);
+        return (
+          <button key={c.id} className={`chip cal-toggle ${on ? "" : "off"}`} style={{ "--ev": c.color } as React.CSSProperties} aria-pressed={on} onClick={() => onChange(c.id, !on)}>
+            <i /> {c.name}
+          </button>
+        );
+      })}
     </div>
   );
 }

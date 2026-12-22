@@ -12,8 +12,15 @@
     {
       "idx": 1,
       "version": "7",
-      "when": 1797902327773,
-      "tag": "0001_goals_and_photos",
+      "when": 1797902392439,
+      "tag": "0001_event_type",
+      "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1797902960515,
+      "tag": "0002_goals_and_photos",
       "breakpoints": true
     }
   ]

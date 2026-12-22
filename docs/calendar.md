@@ -18,6 +18,14 @@ Logic: `src/app/api/events/[id]/route.ts`, `src/lib/recurrence.ts`. Tests: `test
 ## Which calendars a profile sees
 Shared calendars plus its own. The **Everyone's** button on the Calendar page also shows other profiles' calendars (remembered per device).
 
+The **quick toggles** under the calendar (the layers button on the Home widget) hide or show single calendars. They are saved per profile in `profiles.settings.hiddenCalendars`. The morning banner still counts hidden calendars, so nothing is missed by accident.
+
+Every calendar can have any hex colour (Settings → Calendars). A personal calendar follows its profile's colour until it is given its own.
+
+## Focus time and working hours
+- An event has a `type`: `event` or `focus`. Focus time is always timed, is drawn striped, and the editor points out when something overlaps it.
+- **Working hours** are per profile (`profiles.settings.workingHours`): seven lists of ranges, Sunday first, so a day can be split. The calendar shades the time outside them. Logic: `src/lib/working-hours.ts`.
+
 ## Google import
 Settings → Import from Google takes the Google Takeout / Calendar export `.zip` (or `.ics` files) and contacts `.vcf` files (birthdays become yearly events). Parsing happens in the browser (`src/lib/ics.ts`), and events are sent in batches to `/api/import`. Re-importing skips events already imported (matched by UID). Google's own "Holidays in Canada" calendar is skipped by default because holidays are built in.
 

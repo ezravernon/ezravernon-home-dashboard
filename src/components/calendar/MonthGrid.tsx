@@ -46,7 +46,7 @@ export function MonthGrid({
           >
             <button className="month-num" onClick={() => onPickDay(d)}>{Number(d.slice(8))}</button>
             {list.slice(0, maxPerDay).map((inst) => (
-              <button key={inst.key} className="ev ev-chip" style={evStyle(colors[inst.calendarId])} onClick={() => onPick(inst)}>
+              <button key={inst.key} className={`ev ev-chip ${inst.type === "focus" ? "focus" : ""}`} style={evStyle(colors[inst.calendarId])} onClick={() => onPick(inst)}>
                 {!inst.allDay && inst.start.slice(0, 10) === d && <span className="ev-time">{formatTime(inst.start, use24h).replace(":00", "")}</span>}
                 {inst.title}
               </button>

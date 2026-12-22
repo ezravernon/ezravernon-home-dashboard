@@ -35,6 +35,7 @@ export async function PATCH(request: Request, { params }: RouteCtx) {
 
   const fields = {
     calendarId: changes.calendarId,
+    type: changes.type ?? row.type,
     title: changes.title.trim(),
     notes: changes.notes || null,
     location: changes.location || null,
