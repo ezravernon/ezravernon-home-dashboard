@@ -23,6 +23,7 @@ export async function POST(request: Request) {
     .insert(schema.events)
     .values({
       calendarId: input.calendarId,
+      type: input.type ?? "event",
       title: input.title.trim(),
       notes: input.notes || null,
       location: input.location || null,

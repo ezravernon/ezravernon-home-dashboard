@@ -1,9 +1,17 @@
+import type { WorkingHours } from "../working-hours";
 import { boolean, index, integer, jsonb, pgTable, text, timestamp, uuid, type AnyPgColumn } from "drizzle-orm/pg-core";
+
+export type EventType = "event" | "focus";
 
 /** Where a widget sits on a profile's home grid (12 columns x 6 rows). */
 export type WidgetPlacement = { id: string; type: string; x: number; y: number; w: number; h: number };
 
-export type ProfileSettings = { clock24h?: boolean };
+export type ProfileSettings = {
+  clock24h?: boolean;
+  workingHours?: WorkingHours;
+  /** Calendars switched off with the quick toggles. */
+  hiddenCalendars?: string[];
+};
 
 export const profiles = pgTable("profiles", {
   id: uuid("id").primaryKey().defaultRandom(),
@@ -36,6 +44,8 @@ export const events = pgTable(
     calendarId: uuid("calendar_id").notNull().references(() => calendars.id, { onDelete: "cascade" }),
     /** iCalendar UID, kept from the Google import so re-imports don't duplicate. */
     uid: text("uid"),
+    /** "event" | "focus" (uninterrupted work) */
+    type: text("type").$type<EventType>().notNull().default("event"),
     title: text("title").notNull(),
     notes: text("notes"),
     location: text("location"),
