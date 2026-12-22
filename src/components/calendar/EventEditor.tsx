@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { Modal } from "../Modal";
+import { Select } from "../Select";
 import { AutoTextarea } from "../AutoTextarea";
 import { useInstances } from "./useCalendar";
 import { workingMinutes } from "@/lib/working-hours";
@@ -166,11 +167,7 @@ export function EventEditor(props: Props) {
       <div className="form-grid two">
         <label>
           Calendar
-          <select value={calendarId} onChange={(e) => setCalendarId(e.target.value)}>
-            {writable.map((c) => (
-              <option key={c.id} value={c.id}>{c.name}</option>
-            ))}
-          </select>
+          <Select ariaLabel="Calendar" value={calendarId} onChange={setCalendarId} options={writable.map((c) => ({ value: c.id, label: c.name, color: c.color }))} />
         </label>
         {type === "focus" ? (
           <span className="small muted" style={{ alignSelf: "center" }}>Blocks this time for uninterrupted work.</span>

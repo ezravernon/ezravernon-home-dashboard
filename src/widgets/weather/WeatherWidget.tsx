@@ -3,9 +3,7 @@
 import { Card } from "@/components/Card";
 import { weatherEmoji } from "@/lib/weather";
 import { dayName } from "@/lib/time";
-import { useWeather } from "./useWeather";
-
-const deg = (n: number | null) => (n === null ? "–" : `${Math.round(n)}°`);
+import { degrees, useWeather } from "./useWeather";
 
 export default function WeatherWidget() {
   const { data, error } = useWeather();
@@ -20,11 +18,11 @@ export default function WeatherWidget() {
         <div className="weather-now">
           <span className="weather-emoji" aria-hidden>{weatherEmoji(data.current.icon ?? today?.icon ?? null)}</span>
           <div>
-            <div className="weather-temp">{deg(data.current.temp)}</div>
+            <div className="weather-temp">{degrees(data.current.temp)}</div>
             <div className="weather-cond">{data.current.condition || today?.summary}</div>
             <div className="small muted">
-              {today?.high != null && <>High {deg(today.high)} · </>}
-              {today?.low != null && <>Low {deg(today.low)} · </>}
+              {today?.high != null && <>High {degrees(today.high)} · </>}
+              {today?.low != null && <>Low {degrees(today.low)} · </>}
               {data.current.wind !== null && <>Wind {data.current.windDir} {data.current.wind} km/h</>}
             </div>
           </div>
@@ -38,7 +36,7 @@ export default function WeatherWidget() {
             <span className="small muted">{dayName(d.date, true)}</span>
             <span className="weather-day-emoji" aria-hidden>{weatherEmoji(d.icon)}</span>
             <span className="small">
-              <b>{deg(d.high)}</b> <span className="muted">{deg(d.low)}</span>
+              <b>{degrees(d.high)}</b> <span className="muted">{degrees(d.low)}</span>
             </span>
             {d.pop ? <span className="weather-pop">{d.pop}%</span> : null}
           </div>

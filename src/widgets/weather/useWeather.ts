@@ -7,3 +7,5 @@ import type { Weather } from "@/lib/weather";
 export function useWeather() {
   return useApi<Weather & { stale?: boolean }>("/api/weather", 10 * 60_000);
 }
+
+export const degrees = (n: number | null) => (n === null ? "–" : `${Math.round(n)}°`);
