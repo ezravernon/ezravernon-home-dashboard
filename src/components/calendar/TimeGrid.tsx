@@ -2,7 +2,8 @@
 
 import { useEffect, useRef } from "react";
 import type { Instance } from "@/lib/calendar-types";
-import { dayName, formatTime, minutesBetween, toWall, todayWall } from "@/lib/time";
+import { offMinutes, type WorkingHours } from "@/lib/working-hours";
+import { dayName, dayOfWeek, formatTime, minutesBetween, toWall, todayWall } from "@/lib/time";
 import { useNow } from "@/lib/client";
 import { allDayOn, layoutDay } from "./layout";
 
@@ -13,6 +14,7 @@ export function TimeGrid({
   items,
   colors,
   use24h,
+  workingHours,
   hourHeight,
   showHeader,
   onPick,
@@ -22,6 +24,8 @@ export function TimeGrid({
   items: Instance[];
   colors: Record<string, string>;
   use24h: boolean;
+  /** Time outside these hours is shaded. */
+  workingHours?: WorkingHours;
   hourHeight: number;
   showHeader: boolean;
   onPick: (i: Instance) => void;
@@ -92,10 +96,14 @@ export function TimeGrid({
                 onCreate(`${d}T${String(Math.floor(minutes / 60)).padStart(2, "0")}:${String(minutes % 60).padStart(2, "0")}`, false);
               }}
             >
+              {workingHours?.enabled &&
+                offMinutes(workingHours, dayOfWeek(d)).map(([from, to]) => (
+                  <div key={from} className="off-hours" style={{ top: from * pxPerMin, height: (to - from) * pxPerMin }} />
+                ))}
               {layoutDay(d, items).map((p) => (
                 <button
                   key={p.inst.key}
-                  className={`ev ev-timed ${p.height * pxPerMin < 34 ? "short" : ""}`}
+                  className={`ev ev-timed ${p.height * pxPerMin < 34 ? "short" : ""} ${p.inst.type === "focus" ? "focus" : ""}`}
                   style={{
                     ...evStyle(colors[p.inst.calendarId]),
                     top: p.top * pxPerMin,
@@ -110,6 +118,7 @@ export function TimeGrid({
                     {formatTime(p.inst.start, use24h)}
                     {p.inst.location ? ` · ${p.inst.location}` : ""}
                   </span>
+                  {p.inst.notes && p.height * pxPerMin >= 56 && <span className="ev-notes">{p.inst.notes}</span>}
                 </button>
               ))}
               {d === today && <div className="now-line" style={{ top: nowMin * pxPerMin }} />}

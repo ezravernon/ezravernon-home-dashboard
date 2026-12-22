@@ -10,15 +10,15 @@ export async function PATCH(request: Request, { params }: RouteCtx) {
   const db = await getDb();
   const changes = pick(input, ["name", "color", "emoji", "settings", "layout"]);
   if (changes.name !== undefined && !changes.name.trim()) return bad("Name is required");
+  const [before] = await db.select().from(schema.profiles).where(eq(schema.profiles.id, id));
   if (Object.keys(changes).length) await db.update(schema.profiles).set(changes).where(eq(schema.profiles.id, id));
   if (input.isOwner === true) await setOwner(id);
   if (input.isOwner === false) await db.update(schema.profiles).set({ isOwner: false }).where(eq(schema.profiles.id, id));
-  // Keep the personal calendar's name and colour in step with the profile.
-  if (changes.name || changes.color) {
-    await db
-      .update(schema.calendars)
-      .set(pick({ name: changes.name, color: changes.color }, ["name", "color"]))
-      .where(and(eq(schema.calendars.profileId, id), eq(schema.calendars.kind, "personal")));
+  // Keep the personal calendar's name and colour in step with the profile, unless it was given its own colour.
+  const personal = and(eq(schema.calendars.profileId, id), eq(schema.calendars.kind, "personal"));
+  if (changes.name) await db.update(schema.calendars).set({ name: changes.name }).where(personal);
+  if (changes.color && before) {
+    await db.update(schema.calendars).set({ color: changes.color }).where(and(personal, eq(schema.calendars.color, before.color)));
   }
   const [row] = await db.select().from(schema.profiles).where(eq(schema.profiles.id, id));
   return row ? json(row) : bad("Not found", 404);

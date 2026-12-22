@@ -1,7 +1,7 @@
 "use client";
 
 import { Card } from "@/components/Card";
-import { useCalendars, useInstances } from "@/components/calendar/useCalendar";
+import { onCalendars, useCalendars, useInstances } from "@/components/calendar/useCalendar";
 import { itemsOn } from "@/components/calendar/layout";
 import { evStyle } from "@/components/calendar/TimeGrid";
 import { useNow } from "@/lib/client";
@@ -12,8 +12,9 @@ import type { WidgetProps } from "../types";
 export default function AgendaWidget({ profile }: WidgetProps) {
   const now = useNow("minute");
   const today = todayWall(now);
-  const { visible, colors } = useCalendars(profile);
-  const { instances } = useInstances(today, addDays(today, 2), visible.map((c) => c.id));
+  const { available, visible, colors } = useCalendars(profile);
+  const { instances: all } = useInstances(today, addDays(today, 2), available.map((c) => c.id));
+  const instances = onCalendars(all, visible);
   const use24h = !!profile.settings?.clock24h;
   const nowWall = toWall(now);
   const days = [

@@ -1,5 +1,7 @@
 /** Shapes shared by the calendar API and UI. */
 
+import type { EventType } from "./db/schema";
+
 export type CalendarInfo = {
   id: string;
   name: string;
@@ -16,6 +18,7 @@ export type Instance = {
   /** The series this occurrence belongs to (the event itself if not recurring). */
   seriesId: string;
   calendarId: string;
+  type: EventType;
   title: string;
   notes: string | null;
   location: string | null;
@@ -32,6 +35,8 @@ export type Instance = {
 
 export type EventInput = {
   calendarId: string;
+  /** Left out = unchanged, or an ordinary event when creating. */
+  type?: EventType;
   title: string;
   notes?: string | null;
   location?: string | null;
