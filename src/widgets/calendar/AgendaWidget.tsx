@@ -3,7 +3,7 @@
 import { Card } from "@/components/Card";
 import { onCalendars, useCalendars, useInstances } from "@/components/calendar/useCalendar";
 import { itemsOn } from "@/components/calendar/layout";
-import { evStyle } from "@/components/calendar/TimeGrid";
+import { evClass, evStyle } from "@/components/calendar/TimeGrid";
 import { useNow } from "@/lib/client";
 import { addDays, formatTime, todayWall, toWall } from "@/lib/time";
 import type { WidgetProps } from "../types";
@@ -29,7 +29,7 @@ export default function AgendaWidget({ profile }: WidgetProps) {
             <div className="agenda-day muted small">{d.label}</div>
             {d.items.length === 0 && <div className="muted small agenda-empty">Nothing planned</div>}
             {d.items.map((i) => (
-              <div key={i.key} className="agenda-item" style={evStyle(colors[i.calendarId])}>
+              <div key={i.key} className={`agenda-item ${evClass(i)}`} style={evStyle(colors[i.calendarId])}>
                 <span className="agenda-time">{i.allDay ? "All day" : formatTime(i.start, use24h)}</span>
                 <span className="agenda-title">{i.title}</span>
               </div>

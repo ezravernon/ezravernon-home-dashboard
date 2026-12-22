@@ -9,6 +9,7 @@ import { api } from "@/lib/client";
 import type { HouseholdSettings } from "@/lib/settings";
 import { CalendarsSection } from "@/components/settings/CalendarsSection";
 import { WorkingHoursSection } from "@/components/settings/WorkingHoursSection";
+import { GoogleSection } from "@/components/settings/GoogleSection";
 import { ImportSection } from "@/components/settings/ImportSection";
 import { SpotifySection } from "@/components/settings/SpotifySection";
 import { FitnessSection } from "@/components/settings/FitnessSection";
@@ -21,7 +22,8 @@ const SECTIONS: Array<{ id: string; title: string; Component: () => React.ReactN
   { id: "profiles", title: "Profiles", Component: ProfilesSection },
   { id: "calendars", title: "Calendars", Component: CalendarsSection },
   { id: "working-hours", title: "Working hours", Component: WorkingHoursSection },
-  { id: "import", title: "Import from Google", Component: ImportSection },
+  { id: "google", title: "Google Calendar", Component: () => <Suspense><GoogleSection /></Suspense> },
+  { id: "import", title: "Import a calendar file", Component: ImportSection },
   { id: "spotify", title: "Spotify", Component: () => <Suspense><SpotifySection /></Suspense> },
   { id: "fitness", title: "Fitness (COROS)", Component: () => <Suspense><FitnessSection /></Suspense> },
   { id: "display", title: "Display", Component: DisplaySection },

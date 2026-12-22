@@ -18,13 +18,18 @@ export async function ensureHouseholdCalendar() {
   return cal;
 }
 
+export async function calendarFor(id: string) {
+  const db = await getDb();
+  return (await db.select().from(schema.calendars).where(eq(schema.calendars.id, id))).at(0);
+}
+
 export async function listCalendars(): Promise<CalendarInfo[]> {
   await ensureHouseholdCalendar();
   const db = await getDb();
   const rows = await db.select().from(schema.calendars).orderBy(schema.calendars.createdAt);
   const order = { household: 0, personal: 1, other: 2, holidays: 3 } as const;
   return [
-    ...rows.map((r) => ({ id: r.id, name: r.name, color: r.color, profileId: r.profileId, kind: r.kind as CalendarInfo["kind"] })),
+    ...rows.map((r) => ({ id: r.id, name: r.name, color: r.color, profileId: r.profileId, kind: r.kind as CalendarInfo["kind"], readOnly: r.googleReadOnly, google: !!r.googleId, googlePrimary: r.googlePrimary })),
     HOLIDAYS_CALENDAR,
   ].sort((a, b) => order[a.kind] - order[b.kind]);
 }
@@ -44,6 +49,8 @@ function holidayInstances(from: string, to: string): Instance[] {
         seriesId: `holiday:${date}`,
         calendarId: HOLIDAYS_CALENDAR.id,
         type: "event",
+        autoDecline: false,
+        response: null,
         title: h.name,
         notes: h.type === "public" ? "Statutory holiday" : null,
         location: null,
@@ -67,6 +74,8 @@ export function toInstances(row: EventRow, from: string, to: string, parent?: Ev
     seriesId: row.parentId ?? row.id,
     calendarId: row.calendarId,
     type: row.type,
+    autoDecline: row.autoDecline,
+    response: row.response,
     title: row.title,
     notes: row.notes,
     location: row.location,
@@ -98,8 +107,12 @@ export async function instancesBetween(from: string, to: string, calendarIds?: s
         ),
       ),
     );
+  const readOnly = new Set(
+    (await db.select({ id: schema.calendars.id }).from(schema.calendars).where(eq(schema.calendars.googleReadOnly, true))).map((c) => c.id),
+  );
   const byId = new Map(rows.map((r) => [r.id, r]));
   const out = rows.flatMap((r) => toInstances(r, from, to, r.parentId ? byId.get(r.parentId) : undefined));
+  for (const i of out) if (readOnly.has(i.calendarId)) i.readOnly = true;
   if (!calendarIds || calendarIds.includes(HOLIDAYS_CALENDAR.id)) out.push(...holidayInstances(from, to));
   return out.sort((a, b) => (a.start < b.start ? -1 : a.start > b.start ? 1 : Number(b.allDay) - Number(a.allDay)));
 }

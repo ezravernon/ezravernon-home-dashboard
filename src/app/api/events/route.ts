@@ -1,6 +1,8 @@
+import { after } from "next/server";
 import { bad, body, json } from "@/lib/api";
 import { getDb, schema } from "@/lib/db";
-import { instancesBetween } from "@/lib/calendar-server";
+import { calendarFor, instancesBetween } from "@/lib/calendar-server";
+import { syncAfterEdit } from "@/lib/google/sync";
 import type { EventInput } from "@/lib/calendar-types";
 import { validateEvent } from "@/lib/event-validate";
 
@@ -18,12 +20,16 @@ export async function POST(request: Request) {
   const input = await body<EventInput>(request);
   const error = validateEvent(input);
   if (error) return bad(error);
+  const calendar = await calendarFor(input.calendarId);
+  if (!calendar || calendar.googleReadOnly) return bad("This calendar can't be edited here");
   const db = await getDb();
   const [row] = await db
     .insert(schema.events)
     .values({
       calendarId: input.calendarId,
       type: input.type ?? "event",
+      autoDecline: !!input.autoDecline && !!input.type && input.type !== "event",
+      googleDirty: 1,
       title: input.title.trim(),
       notes: input.notes || null,
       location: input.location || null,
@@ -33,5 +39,6 @@ export async function POST(request: Request) {
       rrule: input.rrule || null,
     })
     .returning();
+  after(syncAfterEdit);
   return json(row, 201);
 }

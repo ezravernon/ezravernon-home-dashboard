@@ -6,6 +6,7 @@ import { useEffect } from "react";
 import { useApp } from "./AppContext";
 import { Avatar } from "./Avatar";
 import { Icon, type IconName } from "./Icons";
+import { GoogleSync } from "./GoogleSync";
 import { ProfilePicker } from "./ProfilePicker";
 import { ThemeController } from "./ThemeController";
 import { useNow } from "@/lib/client";
@@ -42,6 +43,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
       </div>
       <ProfilePicker />
       <ThemeController />
+      <GoogleSync />
     </div>
   );
 }

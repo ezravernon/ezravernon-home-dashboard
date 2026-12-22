@@ -15,6 +15,13 @@
       "when": 1797902392439,
       "tag": "0001_event_type",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1797902762714,
+      "tag": "0002_google_sync",
+      "breakpoints": true
     }
   ]
 }

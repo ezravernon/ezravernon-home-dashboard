@@ -22,6 +22,7 @@ src/
     client.ts         fetch helpers: api(), useApi() polling hook, useNow()
     weather.ts        Environment Canada forecast -> normalized days
     spotify.ts        Spotify OAuth tokens + Web API helper
+    google/           Google Calendar: sign-in, format conversion, two-way sync
     coros.ts          COROS: OAuth (dynamic registration + PKCE) and a tiny MCP client
     coros-parse.ts    turns the COROS tools' text answers into numbers
   widgets/

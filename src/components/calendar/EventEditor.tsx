@@ -5,9 +5,9 @@ import { Modal } from "../Modal";
 import { AutoTextarea } from "../AutoTextarea";
 import { useInstances } from "./useCalendar";
 import { workingMinutes } from "@/lib/working-hours";
-import type { EventType, Profile } from "@/lib/db/schema";
+import type { EventType, InviteResponse, Profile } from "@/lib/db/schema";
 import { api } from "@/lib/client";
-import type { CalendarInfo, EditScope, EventInput, Instance } from "@/lib/calendar-types";
+import { HOLIDAYS_CALENDAR, type CalendarInfo, type EditScope, type EventInput, type Instance } from "@/lib/calendar-types";
 import { WEEKDAYS, buildRRule, describeRule, parseRRule, type RepeatModel } from "@/lib/recurrence";
 import { addDays, addMinutes, dayOfWeek, minutesBetween, formatTime, longDate, todayWall } from "@/lib/time";
 
@@ -24,6 +24,19 @@ type Props = {
   onSaved: (calendarId: string) => void;
 };
 
+const TYPES: Array<{ id: EventType; label: string }> = [
+  { id: "event", label: "Event" },
+  { id: "focus", label: "Focus time" },
+  { id: "ooo", label: "Out of office" },
+];
+const RESPONSE_LABEL: Record<InviteResponse, string> = {
+  needsAction: "not answered yet",
+  accepted: "you accepted",
+  declined: "you declined",
+  tentative: "you answered maybe",
+};
+const DEFAULT_TITLE: Record<EventType, string> = { event: "", focus: "Focus time", ooo: "Out of office" };
+
 const DAY_LABELS: Record<string, string> = { MO: "M", TU: "T", WE: "W", TH: "T", FR: "F", SA: "S", SU: "S" };
 
 export function EventEditor(props: Props) {
@@ -36,6 +49,7 @@ export function EventEditor(props: Props) {
   const [title, setTitle] = useState(instance?.title ?? "");
   const [calendarId, setCalendarId] = useState(instance?.calendarId ?? props.defaultCalendarId ?? writable[0]?.id ?? "");
   const [type, setType] = useState<EventType>(instance?.type ?? "event");
+  const [autoDecline, setAutoDecline] = useState(instance?.autoDecline ?? false);
   const [allDay, setAllDay] = useState(initAllDay);
   const [startDate, setStartDate] = useState(initStart.slice(0, 10));
   const [startTime, setStartTime] = useState(initAllDay ? "09:00" : initStart.slice(11, 16));
@@ -78,7 +92,7 @@ export function EventEditor(props: Props) {
     setStartTime(v);
   }
 
-  const input = (): EventInput => ({ calendarId, type, title: title.trim() || (type === "focus" ? "Focus time" : ""), notes, location, allDay, start, end, rrule });
+  const input = (): EventInput => ({ calendarId, type, autoDecline, title: title.trim() || DEFAULT_TITLE[type], notes, location, allDay, start, end, rrule });
 
   async function run(action: "save" | "delete", scope: EditScope) {
     setBusy(true);
@@ -116,9 +130,15 @@ export function EventEditor(props: Props) {
   if (readOnly && instance) {
     return (
       <Modal title={instance.title} onClose={onClose}>
-        <p>{longDate(instance.start.slice(0, 10))}</p>
+        <p>
+          {longDate(instance.start.slice(0, 10))}
+          {!instance.allDay && `, ${formatTime(instance.start, use24h)} – ${formatTime(instance.end, use24h)}`}
+        </p>
         {instance.notes && <p className="muted notes-text">{instance.notes}</p>}
-        <p className="small muted">From the built-in BC holidays calendar.</p>
+        {instance.location && <p>{instance.location}</p>}
+        <p className="small muted">
+          {instance.calendarId === HOLIDAYS_CALENDAR.id ? "From the built-in BC holidays calendar." : "From a Google calendar that can only be viewed here."}
+        </p>
       </Modal>
     );
   }
@@ -149,20 +169,22 @@ export function EventEditor(props: Props) {
   return (
     <Modal title={instance ? "Edit event" : "New event"} onClose={onClose}>
       <div className="segmented" style={{ alignSelf: "flex-start" }}>
-        {(["event", "focus"] as const).map((t) => (
+        {TYPES.map((t) => (
           <button
-            key={t}
-            className={type === t ? "on" : ""}
+            key={t.id}
+            className={type === t.id ? "on" : ""}
             onClick={() => {
-              setType(t);
-              if (t === "focus") setAllDay(false);
+              setType(t.id);
+              if (t.id === "focus") setAllDay(false);
+              // Declining is the point of out-of-office, and optional for focus time.
+              setAutoDecline(t.id === "ooo");
             }}
           >
-            {t === "focus" ? "Focus time" : "Event"}
+            {t.label}
           </button>
         ))}
       </div>
-      <input className="title-input" value={title} onChange={(e) => setTitle(e.target.value)} placeholder={type === "focus" ? "Focus time" : "Title"} autoFocus={!instance} />
+      <input className="title-input" value={title} onChange={(e) => setTitle(e.target.value)} placeholder={DEFAULT_TITLE[type] || "Title"} autoFocus={!instance} />
       <div className="form-grid two">
         <label>
           Calendar
@@ -194,6 +216,17 @@ export function EventEditor(props: Props) {
           </div>
         </label>
       </div>
+
+      {type !== "event" &&
+        (calendars.find((c) => c.id === calendarId)?.google ? (
+          <label className="check">
+            <input type="checkbox" checked={autoDecline} onChange={(e) => setAutoDecline(e.target.checked)} />
+            Automatically decline Google invitations that overlap
+          </label>
+        ) : (
+          <p className="small muted">To decline invitations automatically, choose a calendar that syncs with Google.</p>
+        ))}
+      {instance?.response && <p className="small muted">Invitation: {RESPONSE_LABEL[instance.response]}</p>}
 
       <RepeatEditor
         repeat={repeat}
@@ -263,7 +296,7 @@ function TimeNotices({
   const { instances } = useInstances(from, addDays(valid ? end.slice(0, 10) : from, 1), mine.map((c) => c.id));
   if (!valid) return null;
 
-  const clashes = instances.filter((i) => !i.allDay && i.seriesId !== seriesId && i.start < end && i.end > start && (type === "focus" || i.type === "focus"));
+  const clashes = instances.filter((i) => !i.allDay && i.seriesId !== seriesId && i.start < end && i.end > start && i.response !== "declined" && (type === "focus" || i.type !== "event"));
   const day = start.slice(0, 10);
   const hours = profile.settings.workingHours;
   const outside =

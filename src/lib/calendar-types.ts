@@ -1,6 +1,6 @@
 /** Shapes shared by the calendar API and UI. */
 
-import type { EventType } from "./db/schema";
+import type { EventType, InviteResponse } from "./db/schema";
 
 export type CalendarInfo = {
   id: string;
@@ -9,6 +9,9 @@ export type CalendarInfo = {
   profileId: string | null;
   kind: "household" | "personal" | "other" | "holidays";
   readOnly?: boolean;
+  /** Syncs with a Google calendar. */
+  google?: boolean;
+  googlePrimary?: boolean;
 };
 
 /** One occurrence of an event, as shown on the calendar. */
@@ -19,6 +22,9 @@ export type Instance = {
   seriesId: string;
   calendarId: string;
   type: EventType;
+  autoDecline: boolean;
+  /** Set on invitations from someone else. */
+  response: InviteResponse | null;
   title: string;
   notes: string | null;
   location: string | null;
@@ -37,6 +43,7 @@ export type EventInput = {
   calendarId: string;
   /** Left out = unchanged, or an ordinary event when creating. */
   type?: EventType;
+  autoDecline?: boolean;
   title: string;
   notes?: string | null;
   location?: string | null;

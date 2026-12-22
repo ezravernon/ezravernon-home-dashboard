@@ -33,7 +33,7 @@ function BannerBody({ profile, today }: { profile: Profile; today: string }) {
   const { data: weather } = useWeather();
   const forecast = weather?.days.find((d) => d.date === today);
   const use24h = !!profile.settings?.clock24h;
-  const todays = itemsOn(today, instances);
+  const todays = itemsOn(today, instances).filter((i) => i.response !== "declined");
   const special = todays.filter((i) => i.allDay);
   const timed = todays.filter((i) => !i.allDay);
   if (!loaded) return null;

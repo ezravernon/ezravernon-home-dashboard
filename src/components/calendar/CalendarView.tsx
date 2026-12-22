@@ -30,7 +30,10 @@ export function CalendarView({ profile, compact = false, initialMode = "day" }: 
   const [choosing, setChoosing] = useState(false);
   const { updateProfile } = useApp();
   const { calendars, available, visible, colors, everyone, setEveryone } = useCalendars(profile);
-  const personalId = calendars.find((c) => c.kind === "personal" && c.profileId === profile.id)?.id;
+  // New events go to the main Google calendar if this profile has it, so they reach the phone too.
+  const defaultCalendarId = (
+    calendars.find((c) => c.googlePrimary && c.profileId === profile.id) ?? calendars.find((c) => c.kind === "personal" && c.profileId === profile.id)
+  )?.id;
   const use24h = !!profile.settings?.clock24h;
 
   const range = useMemo(() => {
@@ -52,7 +55,7 @@ export function CalendarView({ profile, compact = false, initialMode = "day" }: 
   const toggles = <CalendarToggles calendars={available} visible={visible} onChange={setShown} />;
 
   const nowWall = toWall(now);
-  const focus = all.find((i) => i.type === "focus" && i.calendarId === personalId && i.start <= nowWall && i.end > nowWall);
+  const focus = all.find((i) => i.type === "focus" && visible.some((c) => c.id === i.calendarId && !c.readOnly) && i.start <= nowWall && i.end > nowWall);
 
   const step = (dir: number) =>
     setAnchor(mode === "day" ? addDays(anchor, dir) : mode === "week" ? addDays(anchor, 7 * dir) : addMonths(anchor, dir));
@@ -149,7 +152,7 @@ export function CalendarView({ profile, compact = false, initialMode = "day" }: 
           start={editing.start}
           allDay={editing.allDay}
           calendars={available}
-          defaultCalendarId={personalId}
+          defaultCalendarId={defaultCalendarId}
           profile={profile}
           use24h={use24h}
           onClose={() => setEditing(null)}
